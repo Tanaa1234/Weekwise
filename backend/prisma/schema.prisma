@@ -1,0 +1,108 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Schedule {
+  id            String   @id @default(uuid())
+  audienceRole  String   @map("audience_role")
+  audienceRegion String  @map("audience_region")
+  audienceStage String   @map("audience_stage")
+  weekNumber    Int      @default(1) @map("week_number")
+  status        String   @default("draft") // "draft", "finalized"
+  finalizedAt   DateTime? @map("finalized_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  
+  topics        Topic[]
+  posts         Post[]
+  
+  @@map("schedules")
+}
+
+model Topic {
+  id          String   @id @default(uuid())
+  scheduleId  String   @map("schedule_id")
+  text        String
+  type        String
+  orderIndex  Int      @map("order_index")
+  createdAt   DateTime @default(now()) @map("created_at")
+  
+  schedule    Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  
+  @@map("topics")
+}
+
+model Post {
+  id            String   @id @default(uuid())
+  scheduleId    String   @map("schedule_id")
+  day           String
+  topic         String
+  intent        String
+  time          String
+  reasoning     String
+  draftContent  String?  @map("draft_content")
+  graphicIdea   String?  @map("graphic_idea")
+  status        String   @default("draft") // "draft", "finalized", "published"
+  isEditable    Boolean  @default(true) @map("is_editable")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+  
+  schedule      Schedule @relation(fields: [scheduleId], references: [id], onDelete: Cascade)
+  analytics     Analytics?
+  
+  @@map("posts")
+}
+
+model Analytics {
+  id              String   @id @default(cuid())
+  postId          String?  @unique
+  post            Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  
+  // Metrics
+  impressions     Int      @default(0)
+  likes           Int      @default(0)
+  comments        Int      @default(0)
+  shares          Int      @default(0)
+  clicks          Int      @default(0)
+  
+  // Calculated
+  engagementRate  Float    @default(0)
+  ctr             Float    @default(0)
+  
+  // Metadata
+  topic           String?  // For standalone analytics
+  postedAt        DateTime
+  analyzedAt      DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  
+  @@map("analytics")
+}
+
+model AnalyticsReport {
+  id              String   @id @default(cuid())
+  
+  // Time period
+  startDate       DateTime
+  endDate         DateTime
+  
+  // AI Analysis (stored as JSON strings)
+  insights        String   // JSON: { topPerformers, underperformers, trends }
+  recommendations String   // JSON: { suggestions, targets, priorities }
+  
+  // Summary stats
+  totalPosts      Int      @default(0)
+  avgEngagement   Float    @default(0)
+  totalImpressions Int     @default(0)
+  
+  createdAt       DateTime @default(now())
+  
+  @@map("analytics_reports")
+}

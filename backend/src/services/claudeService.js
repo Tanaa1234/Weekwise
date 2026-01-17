@@ -1,0 +1,356 @@
+import { callAI } from './aiProvider.js';
+import prisma from '../db/prisma.js';
+
+// Check if any AI provider is configured
+const hasAI = process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
+
+export const generateWeeklyPlan = async (topics, audience) => {
+    if (!hasAI) {
+        console.warn('No AI provider configured - using mock data');
+        return mockGenerateWeeklyPlan(topics, audience);
+    }
+
+    const topicsNormalized = topics.map(t => typeof t === 'string' ? { text: t, type: 'General' } : t);
+
+    const systemPrompt = `You are a senior content strategist specializing in LinkedIn scheduling. You create highly targeted content that resonates with specific professional audiences.`;
+
+    const userPrompt = `Create a 7-day content schedule for LinkedIn optimized for maximum engagement with this specific audience.
+
+<topics>
+${JSON.stringify(topicsNormalized, null, 2)}
+</topics>
+
+<audience>
+Role: ${audience.role || 'Professional'}
+Region: ${audience.region || 'United States'}
+Career Stage: ${audience.stage || 'Mid-Level Professional'}
+</audience>
+
+<audience_context>
+CRITICAL: Tailor ALL content specifically for ${audience.role} professionals in ${audience.region} at ${audience.stage} level.
+
+Tone Guidelines:
+- For C-Suite/Leadership: Strategic, high-level, ROI-focused
+- For Engineers/Technical: Data-driven, precise, technical depth
+- For Marketing/Sales: Results-oriented, metrics-focused, actionable
+- For Students/Entry: Educational, encouraging, foundational
+- For Founders: Bold, visionary, growth-minded
+
+Content Complexity:
+- Entry-Level: Explain fundamentals, use analogies, be encouraging
+- Mid-Level: Balance theory and practice, share frameworks
+- Senior/Leadership: Strategic insights, industry trends, thought leadership
+
+Regional Considerations:
+- US: Direct, action-oriented, innovation-focused
+- Europe: Balanced, privacy-conscious, sustainability-aware
+- India: Growth-focused, tech-forward, community-oriented
+- Asia Pacific: Collaborative, long-term thinking, respect for expertise
+</audience_context>
+
+<heuristics>
+- Educational/Insight: Tuesday-Thursday, Morning
+- Question/Discussion: Monday-Wednesday, Mid-day
+- Opinion/Hot Take: Wednesday-Friday, Morning
+- Fun/Culture/Team: Friday Evening or Saturday
+- Professional Update: Monday or Tuesday
+- Event/Celebration: Same day, 1-2 hours after event
+</heuristics>
+
+<requirements>
+1. Assign one topic per day (7 total)
+2. Respect Post Type heuristics for Day and Time
+3. "reasoning" MUST explain why this content fits THIS SPECIFIC AUDIENCE
+4. Consider the audience's role, region, and career stage in ALL decisions
+</requirements>
+
+Return ONLY valid JSON (no markdown):
+[{
+  "id": "unique_id",
+  "day": "Day 1 (Mon)",
+  "topic": "text",
+  "intent": "type",
+  "time": "HH:MM AM/PM",
+  "reasoning": "explanation tailored to audience",
+  "draftContent": null,
+  "graphicIdea": null
+}]`;
+
+    const response = await callAI(systemPrompt, userPrompt);
+    // Clean up markdown code blocks that some AI providers add
+    const cleanedResponse = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    return JSON.parse(cleanedResponse);
+};
+
+export const generateTargetedPost = async (topic, audience, specificContext, postType) => {
+    if (!hasAI) {
+        return mockTargetedPost(topic, specificContext, postType);
+    }
+
+    const systemPrompt = `You are an expert LinkedIn ghostwriter who writes in a distinctive, high-impact style.`;
+
+    const userPrompt = `Write a high-performing LinkedIn post that stops the scroll.
+
+<context>
+Topic: ${topic}
+Audience: ${audience.role} in ${audience.region}
+Post Style: ${postType}
+Key Information: ${specificContext}
+</context>
+
+<writing_style>
+CRITICAL: Use this exact writing pattern:
+
+1. HOOK (2 short lines that create contrast):
+   "Most teams know the names.
+   Few see the map."
+
+2. EMPATHY (connect with reader's pain):
+   "Do you ever feel like you know X…
+   but something still doesn't fully click?"
+
+3. PATTERN (show the cycle they're stuck in):
+   "You do A.
+   You do B.
+   You add more C.
+   And yet D keeps happening."
+
+4. REFRAME (shift perspective):
+   "Maybe it's not about X.
+   Maybe it's about Y."
+
+5. INSIGHT (reveal the connection):
+   "Show how things connect:
+   from A → to B → to C → to D."
+
+6. EXPAND (go beyond the obvious):
+   "X goes beyond Y.
+   Y is part of the picture, not the whole map."
+
+7. CONTRAST (show what others miss):
+   "Most teams do X.
+   Attackers/Winners don't."
+
+8. VALUE (what they'll learn):
+   "This [content] connects the dots:
+    • Point 1
+    • Point 2
+    • Point 3
+    • Point 4
+    • Point 5"
+
+9. CLOSE (simple CTA):
+   "Once you see it end-to-end, it makes sense.
+   👉 [Action]. [Link placeholder]."
+
+10. HASHTAGS (3-5 relevant):
+    #Topic #Industry #Strategy
+
+RULES:
+- Short lines (max 10-12 words)
+- No fluff or filler
+- Create contrast and tension
+- Use "→" for flow
+- Use "•" for lists
+- One idea per line
+- White space is power
+- End with clarity, not hype
+</writing_style>
+
+Return ONLY valid JSON:
+{
+  "content": "the full post text in the style above",
+  "graphicConcept": "visual concept matching the metaphor used (e.g., 'Map-style graphic showing MITRE frameworks as interconnected territories with a red path showing attack flow')"
+}`;
+
+    const response = await callAI(systemPrompt, userPrompt);
+    const cleanedResponse = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+    return JSON.parse(cleanedResponse);
+};
+
+export const refinePostDraft = async (originalContent, instruction) => {
+    if (!hasAI) {
+        return mockRefinement(originalContent, instruction);
+    }
+
+    const systemPrompt = `You are Wiz, a LinkedIn content refinement assistant. You modify posts based on user instructions while maintaining the core message and distinctive writing style.`;
+
+    const userPrompt = `TASK:
+Refine the LinkedIn post below based on the user's instruction.
+
+POST:
+"""
+${originalContent}
+"""
+
+USER INSTRUCTION:
+"${instruction}"
+
+RULES:
+1. Modify ONLY the post content based on the instruction
+2. Maintain the short, punchy line style (max 10-12 words per line)
+3. Keep the core message and key points
+4. Do NOT add explanations or meta-commentary
+5. Do NOT repeat the instruction in the output
+6. Return ONLY the refined post content, nothing else
+
+COMMON INSTRUCTIONS:
+- "Make it shorter" → Cut to 60% length, keep impact
+- "More professional" → Remove emojis, formal tone
+- "Add a question" → End with engagement question
+- "More emojis" → Add relevant emojis throughout
+- "Add urgency" → Add time-sensitive language
+- "Simplify" → Use simpler words, shorter sentences
+- Custom instructions → Follow exactly as stated
+
+Return ONLY the refined post content:`;
+
+    const response = await callAI(systemPrompt, userPrompt);
+    return response;
+};
+
+// --- MOCKS ---
+const mockGenerateWeeklyPlan = (topicsInput, audience) => {
+    const topics = topicsInput.map(t => typeof t === 'string' ? { text: t, type: 'Educational' } : t);
+
+    const usedIndices = new Set();
+
+    const slots = [
+        { day: "Day 1 (Mon)", typePref: ["Professional", "Question"] },
+        { day: "Day 2 (Tue)", typePref: ["Educational", "Professional"] },
+        { day: "Day 3 (Wed)", typePref: ["Educational", "Opinion", "Question"] },
+        { day: "Day 4 (Thu)", typePref: ["Educational", "Opinion"] },
+        { day: "Day 5 (Fri)", typePref: ["Fun / Culture", "Opinion"] },
+        { day: "Day 6 (Sat)", typePref: ["Fun / Culture", "Event", "Behind-the-scenes"] },
+        { day: "Day 7 (Sun)", typePref: ["Personal Story", "Opinion"] }
+    ];
+
+    return slots.map((slot, i) => {
+        let bestTopicIndex = topics.findIndex((t, idx) =>
+            !usedIndices.has(idx) && slot.typePref.some(pref => t.type.includes(pref.split(' ')[0]))
+        );
+
+        if (bestTopicIndex === -1) {
+            bestTopicIndex = topics.findIndex((t, idx) => !usedIndices.has(idx));
+        }
+
+        if (bestTopicIndex === -1) {
+            bestTopicIndex = i % topics.length;
+        } else {
+            usedIndices.add(bestTopicIndex);
+        }
+
+        const selected = topics[bestTopicIndex];
+
+        return {
+            id: `mock_id_${i}`,
+            day: slot.day,
+            topic: selected.text,
+            intent: selected.type,
+            time: slot.day.includes("Fri") ? "05:00 PM" : "09:00 AM",
+            reasoning: `Scheduled ${selected.type} post on ${slot.day} to align with behavioral patterns.`,
+            draftContent: null,
+            graphicIdea: null
+        };
+    });
+};
+
+const mockTargetedPost = (topic, context, type) => {
+    let content = '';
+    let graphicConcept = '';
+
+    switch (type) {
+        case 'Educational':
+            content = `📚 Let's talk about ${topic}\n\n${context}\n\nHere are 3 key takeaways:\n\n1️⃣ Understanding the fundamentals is crucial\n2️⃣ Real-world application drives results\n3️⃣ Continuous learning keeps you ahead\n\nWhat's your experience with this? Drop a comment below! 👇`;
+            graphicConcept = `Infographic-style visual with 3 numbered sections highlighting key points about ${topic}. Use clean icons, modern typography, and a gradient background in brand colors.`;
+            break;
+        case 'Story':
+            content = `I'll never forget when I first encountered ${topic}.\n\n${context}\n\nIt taught me that success isn't just about knowledge—it's about execution.\n\nWhat's a lesson you've learned the hard way? 💭`;
+            graphicConcept = `Personal photo or illustration showing a journey/timeline related to ${topic}. Warm, authentic feel with candid imagery and subtle text overlay.`;
+            break;
+        case 'Case Study':
+            content = `📊 Real Results: ${topic}\n\n${context}\n\nThe impact?\n✅ Measurable improvement\n✅ Scalable solution\n✅ Proven methodology\n\nWant to know how we did it? Let's connect.`;
+            graphicConcept = `Data visualization showing before/after metrics for ${topic}. Include charts, percentage improvements, and professional color scheme with emphasis on results.`;
+            break;
+        case 'Contrarian':
+            content = `Unpopular opinion about ${topic}:\n\n${context}\n\nEveryone's doing it the traditional way. But what if there's a better approach?\n\nAgree or disagree? Let's debate in the comments. 🔥`;
+            graphicConcept = `Bold, attention-grabbing design with contrasting elements representing traditional vs. new approach to ${topic}. Use striking colors and provocative imagery.`;
+            break;
+        case 'Question':
+            content = `Quick question about ${topic}:\n\n${context}\n\nI'm curious to hear your thoughts on this.\n\nDrop your answer in the comments! 👇`;
+            graphicConcept = `Simple, clean design with a large question mark or thought bubble featuring ${topic}. Minimal text, inviting colors, focus on engagement.`;
+            break;
+        case 'Fun / Culture':
+            content = `🎉 ${topic}\n\n${context}\n\nMoments like these remind us why we do what we do.\n\nShout out to the amazing team! 🙌\n\n#TeamCulture #WorkLifeBalance`;
+            graphicConcept = `Vibrant, energetic photo collage of team moments related to ${topic}. Bright colors, candid shots, celebratory mood with confetti or festive elements.`;
+            break;
+        case 'Opinion':
+            content = `Here's what I think about ${topic}:\n\n${context}\n\nThis isn't just theory—it's based on real experience.\n\nWhat's your take? 💬`;
+            graphicConcept = `Professional headshot or portrait with quote overlay about ${topic}. Strong typography, authoritative color palette, emphasis on credibility.`;
+            break;
+        case 'Listicle':
+            content = `Top insights about ${topic}:\n\n${context}\n\nHere's what you need to know:\n\n1. First key point\n2. Second key point\n3. Third key point\n\nWhich resonates most with you?`;
+            graphicConcept = `Numbered list design with icons for each point about ${topic}. Scannable layout, consistent visual hierarchy, engaging color blocks.`;
+            break;
+        case 'How-to':
+            content = `How to master ${topic}:\n\n${context}\n\nFollow these steps:\n\n→ Step 1: Start here\n→ Step 2: Build on it\n→ Step 3: Perfect it\n\nSave this for later!`;
+            graphicConcept = `Step-by-step visual guide for ${topic}. Use arrows, numbered steps, process flow diagram with clear progression and actionable imagery.`;
+            break;
+        default:
+            content = `Thoughts on ${topic}:\n\n${context}\n\nThis is something worth discussing.\n\nWhat do you think? Share your perspective below.`;
+            graphicConcept = `Modern, minimalist design featuring ${topic} with clean typography and professional imagery. Balanced composition with brand-appropriate colors.`;
+    }
+
+    return {
+        content: content,
+        graphicConcept: graphicConcept
+    };
+};
+
+const mockRefinement = (content, instruction) => {
+    const lowerInstruction = instruction.toLowerCase();
+
+    // Make it shorter
+    if (lowerInstruction.includes('shorter') || lowerInstruction.includes('concise') || lowerInstruction.includes('brief')) {
+        const lines = content.split('\n').filter(line => line.trim());
+        // Keep first 60% of lines
+        const shortened = lines.slice(0, Math.ceil(lines.length * 0.6)).join('\n');
+        return shortened + '\n\nWhat are your thoughts?';
+    }
+
+    // Make it more professional
+    if (lowerInstruction.includes('professional') || lowerInstruction.includes('formal')) {
+        return content
+            .replace(/🎉|🔥|💭|👇|🙌/g, '') // Remove emojis
+            .replace(/!/g, '.') // Replace exclamation marks
+            .replace(/What's your/g, 'What is your')
+            .replace(/Let's/g, 'Let us')
+            .replace(/Here's/g, 'Here is')
+            .trim();
+    }
+
+    // Add a question
+    if (lowerInstruction.includes('question') || lowerInstruction.includes('engagement')) {
+        if (!content.includes('?')) {
+            return content + '\n\nWhat has been your experience with this? I\'d love to hear your perspective in the comments.';
+        }
+        return content;
+    }
+
+    // Add more emojis
+    if (lowerInstruction.includes('emoji') || lowerInstruction.includes('fun')) {
+        return content
+            .replace(/\n\n/g, ' ✨\n\n')
+            .replace(/\./g, '. 💡')
+            .replace(/\?/g, '? 🤔');
+    }
+
+    // Make it longer / add more detail
+    if (lowerInstruction.includes('longer') || lowerInstruction.includes('detail') || lowerInstruction.includes('expand')) {
+        const expanded = content + '\n\nHere\'s why this matters:\n\nIn today\'s fast-paced environment, understanding these nuances can make the difference between success and mediocrity. The key is to stay focused on what truly drives results.\n\nWhat strategies have worked for you?';
+        return expanded;
+    }
+
+    // Default: slight improvement
+    return content.replace(/\n\n/g, '\n\n💡 ') + '\n\n---\nThoughts? Let me know below! 👇';
+};
