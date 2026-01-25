@@ -77,8 +77,15 @@ export async function getPostAnalytics(postId) {
 
 /**
  * Get all analytics within a date range
+ * OPTIMIZED: Only fetches needed fields for better performance
  */
-export async function getAnalyticsByDateRange(startDate, endDate) {
+export async function getAnalyticsByDateRange(startDate, endDate, options = {}) {
+    const {
+        includePost = true,
+        limit = 1000,
+        select = null
+    } = options;
+
     return await prisma.analytics.findMany({
         where: {
             postedAt: {
@@ -86,12 +93,57 @@ export async function getAnalyticsByDateRange(startDate, endDate) {
                 lte: new Date(endDate),
             },
         },
-        include: {
-            post: true,
-        },
+        ...(select && { select }),
+        ...(includePost && {
+            include: {
+                post: {
+                    select: {
+                        topic: true,
+                        intent: true,
+                        draftContent: true,
+                    }
+                }
+            }
+        }),
         orderBy: {
             postedAt: 'desc',
         },
+        take: limit,
+    });
+}
+
+/**
+ * Get analytics for calculations (minimal fields only)
+ * Use this for analytics computations to reduce data transfer
+ */
+export async function getAnalyticsForCalculations(startDate, endDate) {
+    return await prisma.analytics.findMany({
+        where: {
+            postedAt: {
+                gte: new Date(startDate),
+                lte: new Date(endDate)
+            },
+        },
+        select: {
+            id: true,
+            engagementRate: true,
+            impressions: true,
+            likes: true,
+            comments: true,
+            shares: true,
+            clicks: true,
+            ctr: true,
+            postedAt: true,
+            topic: true,
+            post: {
+                select: {
+                    topic: true,
+                    intent: true,
+                    draftContent: true,
+                }
+            }
+        },
+        orderBy: { postedAt: 'desc' },
     });
 }
 
@@ -163,9 +215,10 @@ function extractContentFormula(topPosts) {
 
 /**
  * Analyze performance and generate insights using AI
+ * OPTIMIZED: Uses minimal field selection for better performance
  */
 export async function analyzePerformance(startDate, endDate) {
-    const analyticsData = await getAnalyticsByDateRange(startDate, endDate);
+    const analyticsData = await getAnalyticsForCalculations(startDate, endDate);
 
     if (analyticsData.length === 0) {
         throw new Error('No analytics data found for the specified date range');
@@ -630,9 +683,10 @@ export function generateTimeHeatmap(analyticsData) {
 
 /**
  * NEW: Enhanced analytics with all new features
+ * OPTIMIZED: Uses minimal field selection
  */
 export async function getEnhancedAnalytics(startDate, endDate) {
-    const analyticsData = await getAnalyticsByDateRange(startDate, endDate);
+    const analyticsData = await getAnalyticsForCalculations(startDate, endDate);
 
     if (analyticsData.length === 0) {
         throw new Error('No analytics data found for the specified date range');

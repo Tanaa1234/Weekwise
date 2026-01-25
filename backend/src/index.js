@@ -1,12 +1,13 @@
+import dotenv from 'dotenv';
+dotenv.config();
+
 import express from 'express';
 import cors from 'cors';
-import dotenv from 'dotenv';
 import scheduleRoutes from './routes/schedules.js';
 import postRoutes from './routes/posts.js';
 import analyticsRoutes from './routes/analytics.js';
 import { errorHandler } from './middleware/errorHandler.js';
-
-dotenv.config();
+import { performanceMonitor } from './middleware/performanceMonitor.js';
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -28,6 +29,9 @@ const corsOptions = {
 app.use(cors(corsOptions));
 app.use(express.json());
 
+// Performance monitoring
+app.use(performanceMonitor('MarketingTool'));
+
 // Routes
 app.use('/api/schedules', scheduleRoutes);
 app.use('/api/posts', postRoutes);
@@ -40,6 +44,9 @@ app.get('/health', (req, res) => {
 
 // Error handling
 app.use(errorHandler);
+
+// Keep process alive
+setInterval(() => { }, 1000);
 
 app.listen(PORT, () => {
     console.log(`✅ Backend server running on http://localhost:${PORT}`);

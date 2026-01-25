@@ -1,35 +1,38 @@
-import language from '@google-cloud/language';
+import { callAI } from './aiProvider.js';
+import { getCacheKey, getCached, setCached } from './cacheService.js';
 
-// Initialize Natural Language API client
-const languageClient = new language.LanguageServiceClient({
-    keyFilename: process.env.GOOGLE_APPLICATION_CREDENTIALS,
-});
+console.log('✅ Using Gemini API for NLP analysis');
 
 /**
- * Advanced sentiment analysis using Google Natural Language API
- * More accurate than custom sentiment analysis
+ * Advanced sentiment analysis using Gemini
+ * More accurate and contextual than keyword-based analysis
  */
 export async function analyzeSentiment(text) {
+    // Check cache first
+    const cacheKey = getCacheKey('nlp-sentiment', text);
+    const cached = getCached(cacheKey);
+    if (cached) return cached;
+
     try {
-        const document = {
-            content: text,
-            type: 'PLAIN_TEXT',
-        };
+        const systemPrompt = "You are a sentiment analysis expert.";
+        const userPrompt = `Analyze the sentiment of this text and provide a detailed assessment.
 
-        const [result] = await languageClient.analyzeSentiment({ document });
-        const sentiment = result.documentSentiment;
+Text: "${text}"
 
-        // Convert Google's score (-1 to 1) to our format
-        let sentimentLabel = 'neutral';
-        if (sentiment.score > 0.25) sentimentLabel = 'positive';
-        else if (sentiment.score < -0.25) sentimentLabel = 'negative';
+Return ONLY valid JSON (no markdown):
+{
+  "sentiment": "positive|negative|neutral",
+  "score": -100 to 100 (negative to positive),
+  "magnitude": 0-10 (emotional intensity),
+  "confidence": 0-100
+}`;
 
-        return {
-            sentiment: sentimentLabel,
-            score: Math.round(sentiment.score * 100), // -100 to 100
-            magnitude: sentiment.magnitude, // Overall emotional intensity
-            confidence: Math.round((1 - Math.abs(sentiment.score)) * 100),
-        };
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        setCached(cacheKey, parsed, 3600);
+        return parsed;
     } catch (error) {
         console.error('Sentiment analysis error:', error);
         return {
@@ -43,25 +46,41 @@ export async function analyzeSentiment(text) {
 }
 
 /**
- * Extract entities (people, organizations, locations, etc.)
+ * Extract entities (people, organizations, locations, etc.) using Gemini
  */
 export async function extractEntities(text) {
+    // Check cache first
+    const cacheKey = getCacheKey('nlp-entities', text);
+    const cached = getCached(cacheKey);
+    if (cached) return cached;
+
     try {
-        const document = {
-            content: text,
-            type: 'PLAIN_TEXT',
-        };
+        const systemPrompt = "You are an entity extraction expert.";
+        const userPrompt = `Extract all named entities from this text.
 
-        const [result] = await languageClient.analyzeEntities({ document });
-        const entities = result.entities;
+Text: "${text}"
 
-        return entities.map(entity => ({
-            name: entity.name,
-            type: entity.type,
-            salience: entity.salience, // Importance (0-1)
-            mentions: entity.mentions.length,
-            metadata: entity.metadata,
-        })).sort((a, b) => b.salience - a.salience); // Sort by importance
+Return ONLY valid JSON (no markdown):
+{
+  "entities": [
+    {
+      "name": "entity name",
+      "type": "PERSON|ORGANIZATION|LOCATION|EVENT|PRODUCT|OTHER",
+      "salience": 0-1 (importance),
+      "mentions": number of times mentioned
+    }
+  ]
+}
+
+Sort by salience (most important first).`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        const entities = parsed.entities || [];
+        setCached(cacheKey, entities, 3600);
+        return entities;
     } catch (error) {
         console.error('Entity extraction error:', error);
         return [];
@@ -69,54 +88,71 @@ export async function extractEntities(text) {
 }
 
 /**
- * Classify content into categories
+ * Classify content into categories using Gemini
  */
 export async function classifyContent(text) {
     try {
-        const document = {
-            content: text,
-            type: 'PLAIN_TEXT',
-        };
+        const systemPrompt = "You are a content classification expert.";
+        const userPrompt = `Classify this LinkedIn post into relevant categories.
 
-        const [result] = await languageClient.classifyText({ document });
-        const categories = result.categories || [];
+Text: "${text}"
 
-        return categories.map(category => ({
-            name: category.name,
-            confidence: category.confidence,
-        })).sort((a, b) => b.confidence - a.confidence);
+Return ONLY valid JSON (no markdown):
+{
+  "categories": [
+    {
+      "name": "category name (e.g., /Business & Industrial/Marketing, /Technology/AI)",
+      "confidence": 0-1
+    }
+  ]
+}
+
+Provide 1-3 most relevant categories, sorted by confidence.`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        return parsed.categories || [];
     } catch (error) {
-        // Classification requires longer text, might fail on short posts
-        console.warn('Content classification skipped:', error.message);
+        console.warn('Content classification error:', error.message);
         return [];
     }
 }
 
 /**
- * Analyze syntax (parts of speech, dependencies)
+ * Analyze syntax (parts of speech, structure) using Gemini
  */
 export async function analyzeSyntax(text) {
     try {
-        const document = {
-            content: text,
-            type: 'PLAIN_TEXT',
-        };
+        const systemPrompt = "You are a linguistic analysis expert.";
+        const userPrompt = `Analyze the syntax and structure of this text.
 
-        const [result] = await languageClient.analyzeSyntax({ document });
-        const tokens = result.tokens;
+Text: "${text}"
 
-        // Count parts of speech
-        const posCounts = {};
-        tokens.forEach(token => {
-            const pos = token.partOfSpeech.tag;
-            posCounts[pos] = (posCounts[pos] || 0) + 1;
-        });
+Return ONLY valid JSON (no markdown):
+{
+  "tokenCount": number of words,
+  "partOfSpeech": {
+    "NOUN": count,
+    "VERB": count,
+    "ADJ": count,
+    "ADV": count,
+    "PRON": count,
+    "DET": count,
+    "ADP": count,
+    "CONJ": count,
+    "NUM": count,
+    "PRT": count,
+    "X": count,
+    "PUNCT": count
+  },
+  "averageSentenceLength": average words per sentence
+}`;
 
-        return {
-            tokenCount: tokens.length,
-            partOfSpeech: posCounts,
-            averageSentenceLength: tokens.length / (text.split(/[.!?]+/).length || 1),
-        };
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        return JSON.parse(cleaned);
     } catch (error) {
         console.error('Syntax analysis error:', error);
         return null;
@@ -125,28 +161,91 @@ export async function analyzeSyntax(text) {
 
 /**
  * Comprehensive content analysis combining all NLP features
+ * OPTIMIZED: Uses single Gemini call + caching
  */
-export async function analyzeContent(text) {
-    try {
-        // Run analyses in parallel
-        const [sentiment, entities, categories, syntax] = await Promise.all([
-            analyzeSentiment(text),
-            extractEntities(text),
-            classifyContent(text),
-            analyzeSyntax(text),
-        ]);
+export async function analyzeContent(text, options = {}) {
+    const {
+        includeSyntax = false,
+        includeCategories = true,
+        includeEntities = true,
+        includeSentiment = true,
+    } = options;
 
+    // Check cache first
+    const cacheKey = getCacheKey('nlp-full', text);
+    const cached = getCached(cacheKey);
+    if (cached) return cached;
+
+    try {
+        const systemPrompt = "You are a comprehensive NLP analysis expert.";
+        const userPrompt = `Perform a complete linguistic analysis of this LinkedIn post.
+
+Text: "${text}"
+
+Analyze and return ONLY valid JSON (no markdown):
+{
+  "sentiment": {
+    "sentiment": "positive|negative|neutral",
+    "score": -100 to 100,
+    "magnitude": 0-10,
+    "confidence": 0-100
+  },
+  "entities": [
+    {
+      "name": "entity name",
+      "type": "PERSON|ORGANIZATION|LOCATION|EVENT|PRODUCT|OTHER",
+      "salience": 0-1,
+      "mentions": number
+    }
+  ],
+  "categories": [
+    {
+      "name": "category name",
+      "confidence": 0-1
+    }
+  ],
+  "syntax": ${includeSyntax ? `{
+    "tokenCount": number,
+    "partOfSpeech": {...},
+    "averageSentenceLength": number
+  }` : 'null'},
+  "wordCount": number of words,
+  "characterCount": number of characters
+}
+
+${!includeSentiment ? 'Skip sentiment analysis.' : ''}
+${!includeEntities ? 'Skip entity extraction.' : ''}
+${!includeCategories ? 'Skip category classification.' : ''}
+${!includeSyntax ? 'Skip syntax analysis.' : ''}`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+
+        // Ensure all fields exist
+        const processed = {
+            sentiment: includeSentiment ? parsed.sentiment : null,
+            entities: includeEntities ? (parsed.entities || []) : [],
+            categories: includeCategories ? (parsed.categories || []) : [],
+            syntax: includeSyntax ? parsed.syntax : null,
+            wordCount: parsed.wordCount || text.split(/\s+/).length,
+            characterCount: parsed.characterCount || text.length,
+        };
+
+        // Cache for 1 hour
+        setCached(cacheKey, processed, 3600);
+        return processed;
+    } catch (error) {
+        console.error('Content analysis error:', error);
+        // Return basic analysis on error
         return {
-            sentiment,
-            entities,
-            categories,
-            syntax,
+            sentiment: { sentiment: 'neutral', score: 0, magnitude: 0, confidence: 0 },
+            entities: [],
+            categories: [],
+            syntax: null,
             wordCount: text.split(/\s+/).length,
             characterCount: text.length,
         };
-    } catch (error) {
-        console.error('Content analysis error:', error);
-        throw error;
     }
 }
 
@@ -157,7 +256,7 @@ export function extractTopics(entities) {
     // Filter for most salient entities
     const topics = entities
         .filter(e => e.salience > 0.1) // Only significant entities
-        .filter(e => ['PERSON', 'ORGANIZATION', 'EVENT', 'WORK_OF_ART', 'CONSUMER_GOOD'].includes(e.type))
+        .filter(e => ['PERSON', 'ORGANIZATION', 'EVENT', 'WORK_OF_ART', 'PRODUCT'].includes(e.type))
         .slice(0, 5) // Top 5
         .map(e => e.name);
 
@@ -171,13 +270,13 @@ export function generateInsights(analysis) {
     const insights = [];
 
     // Sentiment insights
-    if (analysis.sentiment.sentiment === 'positive' && analysis.sentiment.score > 50) {
+    if (analysis.sentiment && analysis.sentiment.sentiment === 'positive' && analysis.sentiment.score > 50) {
         insights.push({
             type: 'sentiment',
             message: `Strong positive tone (${analysis.sentiment.score}/100) - great for engagement`,
             priority: 'high',
         });
-    } else if (analysis.sentiment.sentiment === 'negative') {
+    } else if (analysis.sentiment && analysis.sentiment.sentiment === 'negative') {
         insights.push({
             type: 'sentiment',
             message: 'Negative sentiment detected - consider reframing for better reception',
@@ -186,7 +285,7 @@ export function generateInsights(analysis) {
     }
 
     // Entity insights
-    if (analysis.entities.length > 0) {
+    if (analysis.entities && analysis.entities.length > 0) {
         const topEntity = analysis.entities[0];
         insights.push({
             type: 'entity',
@@ -196,7 +295,7 @@ export function generateInsights(analysis) {
     }
 
     // Category insights
-    if (analysis.categories.length > 0) {
+    if (analysis.categories && analysis.categories.length > 0) {
         const topCategory = analysis.categories[0];
         insights.push({
             type: 'category',

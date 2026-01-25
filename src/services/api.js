@@ -131,6 +131,16 @@ export const analyzePerformance = async (data) => {
     return await response.json();
 };
 
+export const analyzeUploadedData = async (data) => {
+    const response = await fetch(`${API_URL}/analytics/analyze-uploaded`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ data })
+    });
+    if (!response.ok) throw new Error('Failed to analyze uploaded data');
+    return await response.json();
+};
+
 export const getAnalyticsReports = async () => {
     const response = await fetch(`${API_URL}/analytics/reports`);
     if (!response.ok) throw new Error('Failed to get reports');
@@ -149,3 +159,72 @@ export const getEnhancedAnalytics = async (startDate, endDate) => {
     return await response.json();
 };
 
+
+/**
+ * Analyze LinkedIn screenshot using Google Vision API
+ */
+export const analyzeScreenshot = async (imageFile) => {
+    const formData = new FormData();
+    formData.append('image', imageFile);
+
+    const response = await fetch(`${API_URL}/analytics/screenshot`, {
+        method: 'POST',
+        body: formData
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to analyze screenshot');
+    }
+
+    return await response.json();
+};
+
+/**
+ * Analyze post content using Google NLP and AI
+ */
+export const analyzeContent = async (content) => {
+    const response = await fetch(`${API_URL}/analytics/content`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to analyze content');
+    }
+
+    return await response.json();
+};
+
+/**
+ * Run intelligent analytics workflow
+ */
+export const runIntelligentWorkflow = async (data) => {
+    const response = await fetch(`${API_URL}/analytics/intelligent-workflow`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to run intelligent workflow');
+    }
+
+    return await response.json();
+};
+
+/**
+ * Compare posts with screenshots
+ */
+export const comparePostsWithScreenshots = async (formData) => {
+    const response = await fetch(`${API_URL}/analytics/compare-posts`, {
+        method: 'POST',
+        body: formData
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to compare posts');
+    }
+
+    return await response.json();
+};

@@ -122,27 +122,28 @@ const PostView = ({ item, onClose }) => {
                                 style={{
                                     padding: '0.5rem 1rem',
                                     borderRadius: '8px',
-                                    border: '1px solid var(--accent-primary)',
-                                    background: 'rgba(99, 102, 241, 0.1)',
-                                    color: 'var(--accent-primary)',
+                                    border: 'none',
+                                    background: 'var(--accent-primary)',
+                                    color: 'white',
                                     cursor: 'pointer',
                                     fontSize: '0.85rem',
-                                    fontWeight: '500',
+                                    fontWeight: '600',
                                     display: 'flex',
                                     alignItems: 'center',
                                     gap: '0.5rem',
-                                    transition: 'all 0.2s ease'
+                                    transition: 'all 0.2s ease',
+                                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)'
                                 }}
                                 onMouseEnter={(e) => {
-                                    e.target.style.background = 'var(--accent-primary)';
-                                    e.target.style.color = 'white';
+                                    e.target.style.transform = 'translateY(-1px)';
+                                    e.target.style.boxShadow = '0 4px 6px rgba(0,0,0,0.2)';
                                 }}
                                 onMouseLeave={(e) => {
-                                    e.target.style.background = 'rgba(99, 102, 241, 0.1)';
-                                    e.target.style.color = 'var(--accent-primary)';
+                                    e.target.style.transform = 'translateY(0)';
+                                    e.target.style.boxShadow = '0 2px 4px rgba(0,0,0,0.1)';
                                 }}
                             >
-                                📅 Add to Calendar
+                                Add to Calendar
                             </button>
                         </div>
                         <div style={{ color: 'var(--accent-primary)', fontSize: '0.9rem' }}>
@@ -151,14 +152,14 @@ const PostView = ({ item, onClose }) => {
                     </div>
 
                     <div style={{ background: 'rgba(255,255,255,0.05)', padding: '1rem', borderRadius: '12px', border: '1px solid var(--border-glass)' }}>
-                        <h4 style={{ marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>🧠 AI Reasoning</h4>
+                        <h4 style={{ marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Reasoning</h4>
                         <p style={{ fontStyle: 'italic', fontSize: '0.95rem' }}>"{liveItem.reasoning}"</p>
                     </div>
 
                     {hasDraft && (
                         <div style={{ background: 'linear-gradient(135deg, rgba(236, 72, 153, 0.1), rgba(139, 92, 246, 0.1))', padding: '1rem', borderRadius: '12px', border: '1px solid var(--accent-secondary)' }}>
                             <h4 style={{ marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                                🎨 Graphic Concept
+                                Graphic Concept
                             </h4>
                             <p style={{ fontSize: '1rem' }}>{liveItem.graphicIdea || "No concept generated."}</p>
                         </div>
@@ -179,7 +180,7 @@ const PostView = ({ item, onClose }) => {
                             flexDirection: 'column',
                             gap: '1.5rem'
                         }}>
-                            <h3 style={{ fontSize: '1.2rem' }}>✨ Create Your Post</h3>
+                            <h3 style={{ fontSize: '1.2rem' }}>Create Your Post</h3>
 
                             <div>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)' }}>Post Style</label>
@@ -285,7 +286,7 @@ const PostView = ({ item, onClose }) => {
                                     marginTop: 'auto'
                                 }}
                             >
-                                {isGenerating ? 'Writing Post...' : '🚀 Generate Draft'}
+                                {isGenerating ? 'Writing Post...' : 'Generate Draft'}
                             </button>
                         </div>
                     ) : null}
@@ -299,13 +300,15 @@ const PostView = ({ item, onClose }) => {
                             padding: '1.5rem'
                         }}>
                             <h3 style={{
-                                fontSize: '1.1rem',
+                                fontSize: '1.2rem',
                                 marginBottom: '1rem',
                                 display: 'flex',
                                 alignItems: 'center',
-                                gap: '0.5rem'
+                                gap: '0.5rem',
+                                fontWeight: '700',
+                                letterSpacing: '1px'
                             }}>
-                                🤖 Wiz - Your AI Writing Assistant
+                                WIZ
                             </h3>
 
                             {/* Smart Suggestions */}
@@ -329,11 +332,11 @@ const PostView = ({ item, onClose }) => {
                             {/* Custom Instruction */}
                             <div>
                                 <label style={{ display: 'block', marginBottom: '0.5rem', color: 'var(--text-secondary)', fontSize: '0.875rem', fontWeight: '500' }}>
-                                    ✍️ Custom Instruction
+                                    Custom Instruction
                                 </label>
                             </div>
                             <div style={{ marginBottom: '0.5rem', fontSize: '0.9rem', color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between' }}>
-                                {isRefining && <span>Thinking...</span>}
+                                {isRefining && <span>Refining...</span>}
                             </div>
 
                             <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '0.5rem' }}>
@@ -393,7 +396,7 @@ const PostView = ({ item, onClose }) => {
                     <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
                         {/* Header with Regenerate Button */}
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <h3 style={{ fontSize: '1.2rem', margin: 0 }}>📝 Draft Preview</h3>
+                            <h3 style={{ fontSize: '1.2rem', margin: 0 }}>Draft Preview</h3>
                             <button
                                 onClick={() => {
                                     updateScheduleItem(liveItem.id, {
@@ -405,14 +408,25 @@ const PostView = ({ item, onClose }) => {
                                 style={{
                                     padding: '0.5rem 1rem',
                                     borderRadius: '8px',
-                                    border: '1px solid var(--accent-primary)',
-                                    background: 'rgba(99, 102, 241, 0.1)',
-                                    color: 'var(--accent-primary)',
+                                    border: 'none',
+                                    background: 'rgba(239, 68, 68, 0.2)',
+                                    color: '#FCA5A5',
                                     cursor: 'pointer',
-                                    fontSize: '0.85rem'
+                                    fontSize: '0.85rem',
+                                    fontWeight: '600',
+                                    border: '1px solid rgba(239, 68, 68, 0.3)',
+                                    transition: 'all 0.2s ease'
+                                }}
+                                onMouseEnter={(e) => {
+                                    e.target.style.background = 'rgba(239, 68, 68, 0.4)';
+                                    e.target.style.color = 'white';
+                                }}
+                                onMouseLeave={(e) => {
+                                    e.target.style.background = 'rgba(239, 68, 68, 0.2)';
+                                    e.target.style.color = '#FCA5A5';
                                 }}
                             >
-                                🔄 Start Over
+                                Start Over
                             </button>
                         </div>
 

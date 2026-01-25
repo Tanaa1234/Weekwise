@@ -42,7 +42,7 @@ const TopicInput = () => {
     return (
         <div className="glass-panel" style={{ padding: '1.5rem', borderRadius: 'var(--radius-md)' }}>
             <h3 style={{ marginBottom: '1rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <span style={{ fontSize: '1.2rem' }}>💡</span> Topics for Next Week
+                Topics for Next Week
             </h3>
 
             <form onSubmit={handleAdd} style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.5rem' }}>
@@ -155,7 +155,7 @@ const TopicInput = () => {
 
             {schedule && (
                 <div style={{ marginTop: '1rem', fontSize: '0.8rem', color: 'var(--accent-secondary)' }}>
-                    ⚡ Dynamic Rebalancing Active: Changes update the calendar immediately.
+                    Schedule updates automatically: Changes update the calendar immediately.
                 </div>
             )}
         </div>

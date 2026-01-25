@@ -12,7 +12,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     if (length > 3000) {
         suggestions.push({
             type: 'warning',
-            icon: '⚠️',
             message: `Post is ${length} characters - LinkedIn optimal is under 3000`,
             action: 'Make this post under 3000 characters while keeping the key points',
             actionLabel: 'Shorten'
@@ -20,7 +19,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     } else if (length < 500) {
         suggestions.push({
             type: 'info',
-            icon: '💡',
             message: 'Short post - consider adding more value',
             action: 'Expand this post with more details, examples, or insights to provide more value',
             actionLabel: 'Expand'
@@ -31,7 +29,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     if (!hasEmojis) {
         suggestions.push({
             type: 'info',
-            icon: '😊',
             message: 'No emojis detected - they can boost engagement',
             action: 'Add 2-3 relevant emojis to make this more visually appealing',
             actionLabel: 'Add Emojis'
@@ -42,7 +39,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     if (!hasQuestion) {
         suggestions.push({
             type: 'info',
-            icon: '❓',
             message: 'No question found - questions boost comments',
             action: 'Add an engaging question at the end to encourage comments',
             actionLabel: 'Add Question'
@@ -53,7 +49,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     if (!hasCTA) {
         suggestions.push({
             type: 'info',
-            icon: '🎯',
             message: 'No clear call-to-action detected',
             action: 'Add a clear call-to-action to guide readers on what to do next',
             actionLabel: 'Add CTA'
@@ -64,7 +59,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     if (hashtagCount === 0) {
         suggestions.push({
             type: 'info',
-            icon: '🏷️',
             message: 'No hashtags - add 3-5 for discoverability',
             action: 'Add 3-5 relevant hashtags at the end of this post',
             actionLabel: 'Add Hashtags'
@@ -72,7 +66,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
     } else if (hashtagCount > 10) {
         suggestions.push({
             type: 'warning',
-            icon: '⚠️',
             message: `${hashtagCount} hashtags - LinkedIn recommends 3-5`,
             action: 'Reduce hashtags to 3-5 most relevant ones',
             actionLabel: 'Reduce Hashtags'
@@ -89,7 +82,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
                 marginBottom: '1rem',
             }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: 'var(--color-success)' }}>
-                    <span style={{ fontSize: '1.2rem' }}>✓</span>
                     <span style={{ fontSize: '0.875rem', fontWeight: '500' }}>
                         Great! Your post looks well-optimized
                     </span>
@@ -106,7 +98,7 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
                 marginBottom: '0.5rem',
                 fontWeight: '500'
             }}>
-                💡 Smart Suggestions
+                Smart Suggestions
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 {suggestions.map((suggestion, idx) => (
@@ -129,7 +121,6 @@ export const WizSmartSuggestions = ({ content, onApplySuggestion }) => {
                         }}
                     >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flex: 1 }}>
-                            <span style={{ fontSize: '1rem' }}>{suggestion.icon}</span>
                             <span style={{ fontSize: '0.8rem', color: 'var(--text-primary)' }}>
                                 {suggestion.message}
                             </span>

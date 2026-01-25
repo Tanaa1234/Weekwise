@@ -1,13 +1,13 @@
 export const WizQuickActions = ({ onAction, disabled }) => {
     const quickActions = [
-        { id: 'shorter', label: '✂️ Make Shorter', instruction: 'Make this post 30% shorter while keeping the core message' },
-        { id: 'urgent', label: '⚡ Add Urgency', instruction: 'Add time-sensitive language and urgency to this post' },
-        { id: 'professional', label: '👔 More Professional', instruction: 'Make this more professional and formal in tone' },
-        { id: 'stats', label: '📊 Add Statistics', instruction: 'Add relevant statistics or data points to make this more credible' },
-        { id: 'question', label: '❓ Add Question', instruction: 'Add an engaging question at the end to boost comments' },
-        { id: 'emojis', label: '😊 More Emojis', instruction: 'Add 2-3 relevant emojis throughout the post' },
-        { id: 'simple', label: '💡 Simplify', instruction: 'Use simpler language and shorter sentences' },
-        { id: 'cta', label: '🎯 Add CTA', instruction: 'Add a clear call-to-action at the end' },
+        { id: 'shorter', label: 'Make Shorter', instruction: 'Make this post 30% shorter while keeping the core message' },
+        { id: 'urgent', label: 'Add Urgency', instruction: 'Add time-sensitive language and urgency to this post' },
+        { id: 'professional', label: 'More Professional', instruction: 'Make this more professional and formal in tone' },
+        { id: 'stats', label: 'Add Statistics', instruction: 'Add relevant statistics or data points to make this more credible' },
+        { id: 'question', label: 'Add Question', instruction: 'Add an engaging question at the end to boost comments' },
+        { id: 'emojis', label: 'More Emojis', instruction: 'Add 2-3 relevant emojis throughout the post' },
+        { id: 'simple', label: 'Simplify', instruction: 'Use simpler language and shorter sentences' },
+        { id: 'cta', label: 'Add CTA', instruction: 'Add a clear call-to-action at the end' },
     ];
 
     return (
@@ -18,7 +18,7 @@ export const WizQuickActions = ({ onAction, disabled }) => {
                 marginBottom: '0.5rem',
                 fontWeight: '500'
             }}>
-                ⚡ Quick Actions
+                Quick Actions
             </div>
             <div style={{
                 display: 'flex',

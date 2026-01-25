@@ -4,6 +4,47 @@ import prisma from '../db/prisma.js';
 // Check if any AI provider is configured
 const hasAI = process.env.ANTHROPIC_API_KEY || process.env.GEMINI_API_KEY || process.env.OPENAI_API_KEY;
 
+// Smart Scheduling Rules based on User's Best Practices
+const SMART_RULES = {
+    roles: {
+        'CEO / Founder': { content: 'Opinion, Strategy, Vision', days: 'Tue-Thu', time: 'Early Morning (7-9 AM)', reason: 'Leadership mindset' },
+        'Product Manager': { content: 'Case studies, How-to', days: 'Tue-Thu', time: 'Morning', reason: 'Planning & analysis' },
+        'Software Engineer': { content: 'Educational, Technical', days: 'Mon-Wed', time: 'Late Morning', reason: 'Focus windows' },
+        'Marketing Professional': { content: 'Trends, Frameworks', days: 'Wed-Fri', time: 'Mid-day', reason: 'High engagement' },
+        'Sales Professional': { content: 'Stories, Wins, Tips', days: 'Tue-Thu', time: 'Mid-day', reason: 'Conversational' },
+        'Designer': { content: 'Visual, BTS, Process', days: 'Wed-Fri', time: 'Evening', reason: 'Creative browsing' },
+        'Data Scientist': { content: 'Insights, Research', days: 'Tue-Thu', time: 'Morning', reason: 'Deep focus' },
+        'HR / Recruiter': { content: 'Culture, Hiring', days: 'Mon-Wed', time: 'Mid-day', reason: 'Engagement driven' },
+        'Consultant': { content: 'Thought leadership', days: 'Tue-Thu', time: 'Morning', reason: 'Authority building' },
+        'Entrepreneur': { content: 'Story + Lessons', days: 'Wed-Fri', time: 'Morning', reason: 'Relatable narratives' }
+    },
+    regions: {
+        'United States': 'Tue-Thu 8-10 AM / 12-1 PM (EST/PST)',
+        'United Kingdom': 'Tue-Thu 8-9 AM / 12 PM (GMT)',
+        'Europe': 'Tue-Thu 8-10 AM (CET)',
+        'India': 'Mon-Fri 9-11 AM / 7-9 PM (IST)',
+        'Asia Pacific': 'Tue-Thu Morning local',
+        'Middle East': 'Sun-Thu 9-11 AM (GST)',
+        'Latin America': 'Tue-Thu 10 AM-12 PM (BRT)',
+        'Global': 'Tue-Thu Overlapping business hours'
+    },
+    stages: {
+        'Student / Entry-Level': { content: 'Questions, Learning', time: 'Evening', reason: 'Exploration mindset' },
+        'Mid-Level Professional': { content: 'How-to, Growth', time: 'Morning', reason: 'Skill building' },
+        'Senior Professional': { content: 'Insights, Strategy', time: 'Morning', reason: 'Authority & focus' },
+        'Leadership / Executive': { content: 'Opinion, Vision', time: 'Early Morning', reason: 'Decision windows' },
+        'Career Changer': { content: 'Stories, Advice', time: 'Evening', reason: 'Motivation driven' }
+    },
+    postTypes: {
+        'Educational': 'Tue-Thu, Morning (8-10 AM)',
+        'Question': 'Mon-Wed, Mid-day (12-2 PM)',
+        'Opinion': 'Wed-Fri, Morning (9-11 AM)',
+        'Fun / Culture': 'Fri, Evening (6-8 PM)',
+        'Team / Party': 'Fri-Sat, Evening',
+        'Event': 'Same day, 1-2 hrs after event'
+    }
+};
+
 export const generateWeeklyPlan = async (topics, audience) => {
     if (!hasAI) {
         console.warn('No AI provider configured - using mock data');
@@ -12,56 +53,51 @@ export const generateWeeklyPlan = async (topics, audience) => {
 
     const topicsNormalized = topics.map(t => typeof t === 'string' ? { text: t, type: 'General' } : t);
 
-    const systemPrompt = `You are a senior content strategist specializing in LinkedIn scheduling. You create highly targeted content that resonates with specific professional audiences.`;
+    // Extract applicable rules based on audience
+    const roleRule = SMART_RULES.roles[audience.role] || SMART_RULES.roles['CEO / Founder']; // Default fallback
+    const regionRule = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
+    const stageRule = SMART_RULES.stages[audience.stage] || SMART_RULES.stages['Mid-Level Professional'];
 
-    const userPrompt = `Create a 7-day content schedule for LinkedIn optimized for maximum engagement with this specific audience.
+    const systemPrompt = `You are a senior content strategist specializing in LinkedIn scheduling. You create highly targeted content schedules that strictly follow data-backed posting windows.`;
+
+    const userPrompt = `Create a 7-day content schedule for LinkedIn optimized for maximum engagement.
 
 <topics>
 ${JSON.stringify(topicsNormalized, null, 2)}
 </topics>
 
-<audience>
-Role: ${audience.role || 'Professional'}
-Region: ${audience.region || 'United States'}
-Career Stage: ${audience.stage || 'Mid-Level Professional'}
-</audience>
+<audience_profile>
+Target: ${audience.role} in ${audience.region} (${audience.stage})
+Psychology: ${roleRule.reason} | ${stageRule.reason}
+Best Content Styles: ${roleRule.content}
+</audience_profile>
 
-<audience_context>
-CRITICAL: Tailor ALL content specifically for ${audience.role} professionals in ${audience.region} at ${audience.stage} level.
+<smart_scheduling_rules>
+CRITICAL: Use these exact time windows for this specific audience.
 
-Tone Guidelines:
-- For C-Suite/Leadership: Strategic, high-level, ROI-focused
-- For Engineers/Technical: Data-driven, precise, technical depth
-- For Marketing/Sales: Results-oriented, metrics-focused, actionable
-- For Students/Entry: Educational, encouraging, foundational
-- For Founders: Bold, visionary, growth-minded
+1. **Role-Based Best Times**: 
+   - Role: ${audience.role}
+   - Best Days: ${roleRule.days}
+   - Best Time: ${roleRule.time}
 
-Content Complexity:
-- Entry-Level: Explain fundamentals, use analogies, be encouraging
-- Mid-Level: Balance theory and practice, share frameworks
-- Senior/Leadership: Strategic insights, industry trends, thought leadership
+2. **Regional Windows** (${audience.region}):
+   - Window: ${regionRule}
 
-Regional Considerations:
-- US: Direct, action-oriented, innovation-focused
-- Europe: Balanced, privacy-conscious, sustainability-aware
-- India: Growth-focused, tech-forward, community-oriented
-- Asia Pacific: Collaborative, long-term thinking, respect for expertise
-</audience_context>
+3. **Career Stage Adjustment** (${audience.stage}):
+   - Preference: ${stageRule.time} (${stageRule.reason})
 
-<heuristics>
-- Educational/Insight: Tuesday-Thursday, Morning
-- Question/Discussion: Monday-Wednesday, Mid-day
-- Opinion/Hot Take: Wednesday-Friday, Morning
-- Fun/Culture/Team: Friday Evening or Saturday
-- Professional Update: Monday or Tuesday
-- Event/Celebration: Same day, 1-2 hours after event
-</heuristics>
+4. **Post Type Defaults** (Override only if Role/Region rules strongly disagree):
+   - Educational: Tue-Thu, Morning
+   - Question: Mon-Wed, Mid-day
+   - Opinion: Wed-Fri, Morning
+   - Fun/Culture: Fri Evening
+</smart_scheduling_rules>
 
 <requirements>
-1. Assign one topic per day (7 total)
-2. Respect Post Type heuristics for Day and Time
-3. "reasoning" MUST explain why this content fits THIS SPECIFIC AUDIENCE
-4. Consider the audience's role, region, and career stage in ALL decisions
+1. **Prioritize the "Role-Based Best Times"** for high-value content (Opinion, Strategic, Educational).
+2. Use "Regional Windows" to convert generic times (e.g., "Morning") into specific hours like "09:00 AM".
+3. Assign one topic per day (7 total).
+4. The "reasoning" field MUST explain specifically WHY this time was chosen (e.g., "Tuesday 8AM chosen because CEOs are active in Early Morning").
 </requirements>
 
 Return ONLY valid JSON (no markdown):
@@ -71,7 +107,7 @@ Return ONLY valid JSON (no markdown):
   "topic": "text",
   "intent": "type",
   "time": "HH:MM AM/PM",
-  "reasoning": "explanation tailored to audience",
+  "reasoning": "data-backed explanation",
   "draftContent": null,
   "graphicIdea": null
 }]`;
@@ -213,6 +249,11 @@ Return ONLY the refined post content:`;
 const mockGenerateWeeklyPlan = (topicsInput, audience) => {
     const topics = topicsInput.map(t => typeof t === 'string' ? { text: t, type: 'Educational' } : t);
 
+    // Extract applicable rules based on audience
+    const roleRule = SMART_RULES.roles[audience.role] || SMART_RULES.roles['CEO / Founder'];
+    const regionRule = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
+    const stageRule = SMART_RULES.stages[audience.stage] || SMART_RULES.stages['Mid-Level Professional'];
+
     const usedIndices = new Set();
 
     const slots = [
@@ -242,13 +283,17 @@ const mockGenerateWeeklyPlan = (topicsInput, audience) => {
 
         const selected = topics[bestTopicIndex];
 
+        // Combine rules for reasoning
+        const timeWindow = roleRule.time;
+        const intent = selected.type;
+
         return {
             id: `mock_id_${i}`,
             day: slot.day,
             topic: selected.text,
-            intent: selected.type,
-            time: slot.day.includes("Fri") ? "05:00 PM" : "09:00 AM",
-            reasoning: `Scheduled ${selected.type} post on ${slot.day} to align with behavioral patterns.`,
+            intent: intent,
+            time: timeWindow, // Use the role-based best time
+            reasoning: `Scheduled ${intent} on ${slot.day} at ${timeWindow} to optimized for ${audience.role} (${roleRule.reason}). Aligns with ${audience.region} peak hours.`,
             draftContent: null,
             graphicIdea: null
         };

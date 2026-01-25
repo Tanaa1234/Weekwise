@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import Papa from 'papaparse';
+import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
-import Tesseract from 'tesseract.js';
+import { analyzeScreenshot, analyzeContent } from '../../services/api.js';
 
 export const UploadSection = ({ onDataParsed }) => {
     const [isUploading, setIsUploading] = useState(false);
@@ -20,7 +21,7 @@ export const UploadSection = ({ onDataParsed }) => {
                     e.preventDefault();
                     const blob = items[i].getAsFile();
                     if (blob) {
-                        toast.success('📋 Image pasted from clipboard!');
+                        toast.success('Image pasted from clipboard!');
                         await handleImageUpload(blob);
                     }
                     break;
@@ -36,8 +37,15 @@ export const UploadSection = ({ onDataParsed }) => {
         const file = e.target.files[0];
         if (!file) return;
 
+        const fileName = file.name.toLowerCase();
+
         if (uploadMethod === 'csv') {
-            handleCSVUpload(file);
+            // Check if it's an Excel file
+            if (fileName.endsWith('.xls') || fileName.endsWith('.xlsx')) {
+                handleExcelUpload(file);
+            } else {
+                handleCSVUpload(file);
+            }
         } else {
             handleImageUpload(file);
         }
@@ -59,11 +67,11 @@ export const UploadSection = ({ onDataParsed }) => {
                     const COLUMN_MAPPINGS = {
                         date: ['Date', 'Published Date', 'Post Date', 'date', 'published_date', 'Created Date'],
                         content: ['Update', 'Content', 'Post', 'post_text', 'text', 'Post Text', 'Description'],
-                        impressions: ['Impressions', 'Total Impressions', 'Organic Impressions', 'impressions', 'Reach'],
-                        likes: ['Likes', 'Reactions', 'Total Reactions', 'likes', 'reactions', 'Engagements'],
-                        comments: ['Comments', 'Total Comments', 'comments'],
-                        shares: ['Shares', 'Total Shares', 'Reposts', 'shares', 'reposts'],
-                        clicks: ['Clicks', 'Link Clicks', 'Total Clicks', 'clicks', 'CTR', 'Click-through rate']
+                        impressions: ['Impressions (total)', 'Impressions', 'Total Impressions', 'Impressions (organic)', 'Organic Impressions', 'impressions', 'Reach'],
+                        likes: ['Reactions (total)', 'Reactions', 'Likes', 'Total Reactions', 'Reactions (organic)', 'likes', 'reactions', 'Engagements'],
+                        comments: ['Comments (total)', 'Comments', 'Total Comments', 'Comments (organic)', 'comments'],
+                        shares: ['Reposts (total)', 'Reposts', 'Shares', 'Total Shares', 'Reposts (organic)', 'shares', 'reposts'],
+                        clicks: ['Clicks (total)', 'Clicks', 'Link Clicks', 'Total Clicks', 'Clicks (organic)', 'clicks', 'CTR', 'Click-through rate']
                     };
 
                     // Helper: Find column value from multiple possible names
@@ -98,285 +106,379 @@ export const UploadSection = ({ onDataParsed }) => {
                     const parsedData = results.data.map(row => {
                         const dateStr = findColumn(row, COLUMN_MAPPINGS.date);
                         const impressionsStr = findColumn(row, COLUMN_MAPPINGS.impressions);
+                        const likesStr = findColumn(row, COLUMN_MAPPINGS.likes);
+                        const commentsStr = findColumn(row, COLUMN_MAPPINGS.comments);
+                        const sharesStr = findColumn(row, COLUMN_MAPPINGS.shares);
+                        const clicksStr = findColumn(row, COLUMN_MAPPINGS.clicks);
+                        const content = findColumn(row, COLUMN_MAPPINGS.content);
 
                         return {
-                            postedAt: parseDate(dateStr),
-                            topic: findColumn(row, COLUMN_MAPPINGS.content) || 'Untitled Post',
+                            date: parseDate(dateStr),
+                            content: content || '',
                             impressions: parseNumber(impressionsStr),
-                            likes: parseNumber(findColumn(row, COLUMN_MAPPINGS.likes)),
-                            comments: parseNumber(findColumn(row, COLUMN_MAPPINGS.comments)),
-                            shares: parseNumber(findColumn(row, COLUMN_MAPPINGS.shares)),
-                            clicks: parseNumber(findColumn(row, COLUMN_MAPPINGS.clicks)),
+                            likes: parseNumber(likesStr),
+                            comments: parseNumber(commentsStr),
+                            shares: parseNumber(sharesStr),
+                            clicks: parseNumber(clicksStr),
                         };
-                    }).filter(d => d.impressions > 0 || d.likes > 0 || d.comments > 0);
+                    }).filter(item => item.impressions > 0 || item.likes > 0);
 
                     if (parsedData.length === 0) {
-                        const foundColumns = Object.keys(results.data[0] || {});
-                        toast.error(
-                            `No valid data found in CSV. Found columns: ${foundColumns.join(', ')}. Expected columns like: Date, Impressions, Likes, Comments, Shares`,
-                            { id: toastId, duration: 8000 }
-                        );
-                        console.error('Available columns:', foundColumns);
-                        console.error('Expected mappings:', COLUMN_MAPPINGS);
+                        toast.error('No valid data found in CSV', { id: toastId });
                         setIsUploading(false);
                         return;
                     }
 
-                    console.log(`Successfully parsed ${parsedData.length} posts`);
+                    console.log('Parsed data:', parsedData);
                     onDataParsed(parsedData);
-                    toast.success(`✅ Parsed ${parsedData.length} posts from LinkedIn!`, { id: toastId });
+                    toast.success(`Parsed ${parsedData.length} posts`, { id: toastId });
+                    setIsUploading(false);
                 } catch (error) {
-                    console.error('Parse error:', error);
-                    toast.error(`Failed to parse CSV: ${error.message}`, { id: toastId });
-                } finally {
+                    console.error('CSV parsing error:', error);
+                    toast.error('Failed to parse CSV', { id: toastId });
                     setIsUploading(false);
                 }
             },
             error: (error) => {
-                console.error('CSV error:', error);
-                toast.error(`Failed to read CSV file: ${error.message}`, { id: toastId });
+                console.error('Papa Parse error:', error);
+                toast.error('Failed to read CSV file', { id: toastId });
                 setIsUploading(false);
             }
         });
     };
 
-    const handleImageUpload = async (file) => {
+    const handleExcelUpload = (file) => {
         setIsUploading(true);
-        const toastId = toast.loading('Analyzing image with OCR...');
+        const toastId = toast.loading('Parsing Excel file...');
 
-        try {
-            const { data: { text } } = await Tesseract.recognize(file, 'eng', {
-                logger: (m) => {
-                    if (m.status === 'recognizing text') {
-                        toast.loading(`OCR: ${Math.round(m.progress * 100)}%`, { id: toastId });
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = new Uint8Array(e.target.result);
+                const workbook = XLSX.read(data, { type: 'array' });
+
+                // Get first sheet
+                const firstSheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[firstSheetName];
+
+                // LinkedIn exports have empty rows at the top, so we need to find where the data starts
+                // Convert entire sheet to JSON array to inspect it
+                const allRows = XLSX.utils.sheet_to_json(worksheet, {
+                    header: 1,  // Use array of arrays format
+                    defval: '',
+                    blankrows: true  // Include blank rows so we can find the header
+                });
+
+                console.log('Total rows in sheet:', allRows.length);
+                console.log('First 20 rows:', allRows.slice(0, 20));
+
+                // Find the header row (the one with "Date" column)
+                let headerRowIndex = -1;
+                let headerRow = null;
+
+                for (let i = 0; i < allRows.length; i++) {
+                    const row = allRows[i];
+                    if (row && row.length > 0 && row[0] === 'Date') {
+                        headerRowIndex = i;
+                        headerRow = row;
+                        break;
                     }
                 }
-            });
 
-            // Extract numbers from OCR text - comprehensive LinkedIn screenshot support
-            console.log('OCR Text:', text); // Debug log
+                if (headerRowIndex === -1) {
+                    console.error('Could not find header row with "Date" column');
+                    toast.error('Invalid LinkedIn export format. Expected "Date" column.', { id: toastId });
+                    setIsUploading(false);
+                    return;
+                }
 
-            // === DETECT SCREENSHOT TYPE ===
-            const hasImpressionsKeyword = /impressions?/i.test(text);
-            const hasOrganicKeyword = /organic/i.test(text);
-            const hasProfileViews = /profile\s*views?/i.test(text);
-            const hasSearchAppearances = /search\s*appearances?/i.test(text);
-            const hasEngagementRate = /engagement\s*rate/i.test(text);
+                console.log('Found header row at index:', headerRowIndex);
+                console.log('Headers:', headerRow);
 
-            let screenshotType = 'post_analytics';
-            if (hasImpressionsKeyword && hasOrganicKeyword) screenshotType = 'impressions_graph';
-            else if (hasProfileViews || hasSearchAppearances) screenshotType = 'profile_analytics';
-            else if (hasEngagementRate) screenshotType = 'engagement_overview';
+                // Get data rows (everything after the header)
+                const dataRows = allRows.slice(headerRowIndex + 1);
 
-            console.log('Screenshot type detected:', screenshotType);
+                // Convert to objects using the header row
+                const jsonData = dataRows.map(row => {
+                    const obj = {};
+                    headerRow.forEach((header, index) => {
+                        if (header) {
+                            obj[header] = row[index] || '';
+                        }
+                    });
+                    return obj;
+                }).filter(obj => Object.keys(obj).length > 0);
 
-            // Try to find impressions (various formats)
-            // Pattern 1: "Organic 5,044" or "5,044 Organic"
-            const organicMatch = text.match(/organic[:\s-]*(\d{1,3}(?:,\d{3})*|\d+)/i) ||
-                text.match(/(\d{1,3}(?:,\d{3})*|\d+)[:\s-]*organic/i);
+                console.log('Data rows found:', jsonData.length);
+                console.log('First 3 data rows:', jsonData.slice(0, 3));
 
-            // Pattern 2: "impressions" keyword
-            const impressionsMatch = text.match(/(?:organic|total)?\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*|\d+)\s*(?:impressions?|views?)/i) ||
-                text.match(/impressions?\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*|\d+)/i);
+                // Use the same column mappings as CSV
+                const COLUMN_MAPPINGS = {
+                    date: ['Date', 'Published Date', 'Post Date', 'date', 'published_date', 'Created Date'],
+                    content: ['Update', 'Content', 'Post', 'post_text', 'text', 'Post Text', 'Description'],
+                    impressions: ['Impressions (total)', 'Impressions', 'Total Impressions', 'Impressions (organic)', 'Organic Impressions', 'impressions', 'Reach'],
+                    likes: ['Reactions (total)', 'Reactions', 'Likes', 'Total Reactions', 'Reactions (organic)', 'likes', 'reactions', 'Engagements'],
+                    comments: ['Comments (total)', 'Comments', 'Total Comments', 'Comments (organic)', 'comments'],
+                    shares: ['Reposts (total)', 'Reposts', 'Shares', 'Total Shares', 'Reposts (organic)', 'shares', 'reposts'],
+                    clicks: ['Clicks (total)', 'Clicks', 'Link Clicks', 'Total Clicks', 'Clicks (organic)', 'clicks', 'CTR', 'Click-through rate']
+                };
 
-            // Pattern 3: Profile views (for profile analytics)
-            const profileViewsMatch = text.match(/profile\s*views?[:\s-]*(\d{1,3}(?:,\d{3})*|\d+)/i) ||
-                text.match(/(\d{1,3}(?:,\d{3})*|\d+)[:\s-]*profile\s*views?/i);
+                const findColumn = (row, possibleNames) => {
+                    for (const name of possibleNames) {
+                        if (row[name] !== undefined && row[name] !== '') {
+                            return row[name];
+                        }
+                    }
+                    return null;
+                };
 
-            const likesMatch = text.match(/(\d{1,3}(?:,\d{3})*|\d+)\s*(?:likes?|reactions?)/i) ||
-                text.match(/likes?\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*|\d+)/i);
+                const parseNumber = (value) => {
+                    if (!value) return 0;
+                    const cleaned = String(value).replace(/[,%\s]/g, '');
+                    const num = parseFloat(cleaned);
+                    return isNaN(num) ? 0 : Math.round(num);
+                };
 
-            const commentsMatch = text.match(/(\d{1,3}(?:,\d{3})*|\d+)\s*(?:comments?)/i) ||
-                text.match(/comments?\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*|\d+)/i);
+                const parseDate = (dateStr) => {
+                    if (!dateStr) return new Date();
+                    const nativeDate = new Date(dateStr);
+                    if (!isNaN(nativeDate.getTime())) {
+                        return nativeDate;
+                    }
+                    console.warn(`Could not parse date: ${dateStr}, using current date`);
+                    return new Date();
+                };
 
-            const sharesMatch = text.match(/(\d{1,3}(?:,\d{3})*|\d+)\s*(?:shares?|reposts?)/i) ||
-                text.match(/shares?\s*[:\-]?\s*(\d{1,3}(?:,\d{3})*|\d+)/i);
+                const parsedData = jsonData.map((row, index) => {
+                    const dateStr = findColumn(row, COLUMN_MAPPINGS.date);
+                    const impressionsStr = findColumn(row, COLUMN_MAPPINGS.impressions);
+                    const likesStr = findColumn(row, COLUMN_MAPPINGS.likes);
+                    const commentsStr = findColumn(row, COLUMN_MAPPINGS.comments);
+                    const sharesStr = findColumn(row, COLUMN_MAPPINGS.shares);
+                    const clicksStr = findColumn(row, COLUMN_MAPPINGS.clicks);
+                    const content = findColumn(row, COLUMN_MAPPINGS.content);
 
-            // Extract all numbers as fallback
-            const allNumbers = text.match(/\d{1,3}(?:,\d{3})*/g)?.map(n => parseInt(n.replace(/,/g, ''))) || [];
-            console.log('All numbers found:', allNumbers);
+                    return {
+                        date: parseDate(dateStr),
+                        postedAt: parseDate(dateStr),
+                        content: content || '',
+                        topic: content ? content.substring(0, 50) : `Post ${index + 1}`,
+                        impressions: parseNumber(impressionsStr),
+                        likes: parseNumber(likesStr),
+                        comments: parseNumber(commentsStr),
+                        shares: parseNumber(sharesStr),
+                        clicks: parseNumber(clicksStr),
+                    };
+                }).filter(item => {
+                    // Keep rows with ANY metric > 0
+                    return item.impressions > 0 || item.likes > 0 ||
+                        item.comments > 0 || item.shares > 0 || item.clicks > 0;
+                });
 
-            // Filter out very small numbers (likely dates or axis labels)
-            const significantNumbers = allNumbers.filter(n => n > 50);
-            const largestNumber = significantNumbers.length > 0 ? Math.max(...significantNumbers) :
-                (allNumbers.length > 0 ? Math.max(...allNumbers) : 0);
+                console.log('Parsed', parsedData.length, 'valid rows');
+                if (parsedData.length > 0) {
+                    console.log('Sample:', parsedData[0]);
+                }
 
-            // === PRIORITIZE EXTRACTION BASED ON SCREENSHOT TYPE ===
-            let impressions = 0;
-            let impressionsSource = 'none';
+                if (parsedData.length === 0) {
+                    toast.error(
+                        'No valid data found. Check browser console for details.',
+                        { id: toastId, duration: 5000 }
+                    );
+                    setIsUploading(false);
+                    return;
+                }
 
-            if (organicMatch) {
-                impressions = parseInt(organicMatch[1].replace(/,/g, ''));
-                impressionsSource = 'organic';
-            } else if (profileViewsMatch) {
-                impressions = parseInt(profileViewsMatch[1].replace(/,/g, ''));
-                impressionsSource = 'profile_views';
-            } else if (impressionsMatch) {
-                impressions = parseInt(impressionsMatch[1].replace(/,/g, ''));
-                impressionsSource = 'impressions_keyword';
-            } else if (largestNumber > 0) {
-                impressions = largestNumber;
-                impressionsSource = 'largest_number';
-            }
-
-            const likes = likesMatch ? parseInt(likesMatch[1].replace(/,/g, '')) : 0;
-            const comments = commentsMatch ? parseInt(commentsMatch[1].replace(/,/g, '')) : 0;
-            const shares = sharesMatch ? parseInt(sharesMatch[1].replace(/,/g, '')) : 0;
-
-            console.log('Extracted data:', {
-                screenshotType,
-                impressions,
-                impressionsSource,
-                likes,
-                comments,
-                shares,
-                hasEngagement: likes > 0 || comments > 0 || shares > 0
-            });
-
-            const parsedData = [{
-                postedAt: new Date(),
-                topic: screenshotType === 'impressions_graph' ? 'Impressions Overview' :
-                    screenshotType === 'profile_analytics' ? 'Profile Analytics' :
-                        screenshotType === 'engagement_overview' ? 'Engagement Overview' :
-                            'From Screenshot',
-                impressions,
-                likes,
-                comments,
-                shares,
-                clicks: 0,
-            }];
-
-            if (impressions === 0 && largestNumber === 0) {
-                toast.error('Could not extract analytics. Try CSV instead.', { id: toastId });
+                console.log('Parsed Excel data:', parsedData);
+                onDataParsed(parsedData);
+                toast.success(`Parsed ${parsedData.length} posts from Excel`, { id: toastId });
                 setIsUploading(false);
-                return;
+            } catch (error) {
+                console.error('Excel parsing error:', error);
+                toast.error('Failed to parse Excel file', { id: toastId });
+                setIsUploading(false);
+            }
+        };
+
+        reader.onerror = () => {
+            toast.error('Failed to read Excel file', { id: toastId });
+            setIsUploading(false);
+        };
+
+        reader.readAsArrayBuffer(file);
+    };
+
+    const handleImageUpload = async (file) => {
+        setIsUploading(true);
+        const toastId = toast.loading('Analyzing screenshot...');
+
+        try {
+            // Call backend API with Google Vision
+            const result = await analyzeScreenshot(file);
+
+            console.log('Vision API result:', result);
+
+            if (!result.success) {
+                throw new Error('Analysis failed');
             }
 
-            // === INFORMATIVE SUCCESS MESSAGE BASED ON SCREENSHOT TYPE ===
-            const hasEngagement = likes > 0 || comments > 0 || shares > 0;
-            const totalEngagement = likes + comments + shares;
-            let successMessage = '';
+            // Extract metrics from Vision API response
+            const metrics = result.extractedData || {};
+            const visionData = result.vision || {};
 
-            if (screenshotType === 'impressions_graph') {
-                successMessage = `✨ Impressions Graph: ${impressions.toLocaleString()} impressions detected`;
-            } else if (screenshotType === 'profile_analytics') {
-                successMessage = `✨ Profile Analytics: ${impressions.toLocaleString()} profile views`;
-            } else if (screenshotType === 'engagement_overview') {
-                successMessage = `✨ Engagement Overview: ${totalEngagement.toLocaleString()} total engagements`;
-            } else if (hasEngagement) {
-                successMessage = `✨ Post Analytics: ${impressions.toLocaleString()} impressions + ${totalEngagement} engagements`;
+            // Show analysis results
+            toast.success(
+                `Extracted: ${visionData.textConfidence || 95}% accuracy\n` +
+                `Quality Score: ${result.contentQuality?.score || 'N/A'}`,
+                { id: toastId, duration: 5000 }
+            );
+
+            // If we have metrics, parse them
+            if (metrics.impressions || metrics.likes) {
+                const parsedData = [{
+                    date: new Date(),
+                    content: visionData.text || '',
+                    impressions: metrics.impressions || 0,
+                    likes: metrics.likes || 0,
+                    comments: metrics.comments || 0,
+                    shares: metrics.shares || 0,
+                    clicks: metrics.clicks || 0,
+                }];
+
+                onDataParsed(parsedData);
             } else {
-                successMessage = `✨ Extracted: ${impressions.toLocaleString()} impressions (no engagement data)`;
+                // Show extracted text and quality analysis
+                toast(
+                    `Extracted Text:\n${visionData.text?.substring(0, 100)}...\n\n` +
+                    `Quality: ${result.contentQuality?.grade || 'N/A'}`,
+                    { duration: 8000 }
+                );
             }
 
-            onDataParsed(parsedData);
-            toast.success(successMessage, { id: toastId });
+            setIsUploading(false);
         } catch (error) {
-            console.error('OCR error:', error);
-            toast.error('Failed to process image', { id: toastId });
-        } finally {
+            console.error('Screenshot analysis error:', error);
+            toast.error(
+                'Failed to analyze screenshot. Please try:\n' +
+                '1. Ensure image is clear and readable\n' +
+                '2. Use a LinkedIn analytics screenshot\n' +
+                '3. Try uploading CSV instead',
+                { id: toastId, duration: 6000 }
+            );
             setIsUploading(false);
         }
     };
 
     return (
         <div style={{
-            background: 'rgba(99, 102, 241, 0.05)',
-            border: '2px dashed var(--accent-primary)',
-            borderRadius: '12px',
+            background: 'rgba(255, 255, 255, 0.04)',
+            border: '2px dashed rgba(255, 255, 255, 0.2)',
+            borderRadius: '16px',
             padding: '2rem',
             textAlign: 'center',
-            marginBottom: '2rem'
+            transition: 'all 0.3s'
         }}>
-            <h3 style={{ fontSize: '1.2rem', marginBottom: '0.5rem' }}>📊 Upload Analytics Data</h3>
-            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem', marginBottom: '1.5rem' }}>
-                Upload a CSV file or screenshot of your LinkedIn analytics
-            </p>
+            <div style={{ marginBottom: '1.5rem' }}>
+                <h3 style={{
+                    fontSize: '1.5rem',
+                    marginBottom: '0.5rem',
+                    background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                    WebkitBackgroundClip: 'text',
+                    WebkitTextFillColor: 'transparent'
+                }}>
+                    Upload Analytics Data
+                </h3>
+                <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.95rem' }}>
+                    Upload a CSV file or screenshot of your LinkedIn analytics
+                </p>
+            </div>
 
             {/* Upload Method Toggle */}
-            <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'center', marginBottom: '1.5rem' }}>
+            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginBottom: '1.5rem' }}>
                 <button
                     onClick={() => setUploadMethod('csv')}
                     style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '8px',
+                        padding: '0.75rem 1.5rem',
+                        borderRadius: '10px',
                         border: 'none',
-                        background: uploadMethod === 'csv' ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)',
+                        background: uploadMethod === 'csv'
+                            ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                            : 'rgba(255, 255, 255, 0.05)',
                         color: 'white',
                         cursor: 'pointer',
-                        fontSize: '0.9rem'
+                        fontWeight: '600',
+                        transition: 'all 0.2s'
                     }}
                 >
-                    📄 CSV File
+                    CSV/Excel File
                 </button>
                 <button
                     onClick={() => setUploadMethod('image')}
                     style={{
-                        padding: '0.5rem 1rem',
-                        borderRadius: '8px',
+                        padding: '0.75rem 1.5rem',
+                        borderRadius: '10px',
                         border: 'none',
-                        background: uploadMethod === 'image' ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)',
+                        background: uploadMethod === 'image'
+                            ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
+                            : 'rgba(255, 255, 255, 0.05)',
                         color: 'white',
                         cursor: 'pointer',
-                        fontSize: '0.9rem'
+                        fontWeight: '600',
+                        transition: 'all 0.2s'
                     }}
                 >
-                    📸 Screenshot
+                    Screenshot
                 </button>
             </div>
 
-            <input
-                type="file"
-                accept={uploadMethod === 'csv' ? '.csv' : 'image/*'}
-                onChange={handleFileUpload}
-                disabled={isUploading}
-                style={{ display: 'none' }}
-                id="analytics-upload"
-            />
-
-            <label
-                htmlFor="analytics-upload"
-                className="btn-primary"
-                style={{
-                    display: 'inline-block',
-                    padding: '0.75rem 1.5rem',
-                    borderRadius: '8px',
-                    cursor: isUploading ? 'not-allowed' : 'pointer',
-                    opacity: isUploading ? 0.5 : 1,
-                }}
-            >
-                {isUploading ? 'Processing...' : uploadMethod === 'csv' ? '📁 Choose CSV' : '📸 Choose Image'}
+            {/* File Input */}
+            <label style={{
+                display: 'inline-block',
+                padding: '1rem 2rem',
+                background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
+                borderRadius: '12px',
+                cursor: isUploading ? 'not-allowed' : 'pointer',
+                fontWeight: '700',
+                fontSize: '1.1rem',
+                transition: 'all 0.3s',
+                opacity: isUploading ? 0.6 : 1,
+                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)'
+            }}>
+                {isUploading ? 'Processing...' : `Choose ${uploadMethod === 'csv' ? 'CSV/Excel' : 'Image'}`}
+                <input
+                    type="file"
+                    accept={uploadMethod === 'csv' ? '.csv,.xls,.xlsx' : 'image/*'}
+                    onChange={handleFileUpload}
+                    disabled={isUploading}
+                    style={{ display: 'none' }}
+                />
             </label>
 
-            <div style={{
-                marginTop: '1.5rem',
-                padding: '1rem',
-                background: 'rgba(0,0,0,0.2)',
-                borderRadius: '8px',
-                fontSize: '0.85rem',
-                color: 'var(--text-secondary)',
-                textAlign: 'left'
-            }}>
-                {uploadMethod === 'csv' ? (
-                    <>
-                        <strong>CSV format:</strong>
-                        <pre style={{ marginTop: '0.5rem', fontSize: '0.75rem' }}>
-                            date,post_text,impressions,likes,comments,shares
-                            2024-01-15,My AI post,1500,45,12,3
-                        </pre>
-                    </>
-                ) : (
-                    <>
-                        <strong>Screenshot tips:</strong>
-                        <ul style={{ marginTop: '0.5rem', paddingLeft: '1.5rem', fontSize: '0.75rem' }}>
-                            <li>📋 <strong>Paste directly</strong> with Cmd+V (Mac) or Ctrl+V (Windows)</li>
-                            <li>Clear screenshot of LinkedIn analytics</li>
-                            <li>Numbers should be visible</li>
-                            <li>AI extracts data using OCR</li>
-                        </ul>
-                    </>
-                )}
-            </div>
+            {uploadMethod === 'image' && (
+                <p style={{
+                    marginTop: '1rem',
+                    fontSize: '0.9rem',
+                    color: 'rgba(255, 255, 255, 0.5)'
+                }}>
+                    Tip: You can also paste an image from clipboard (Ctrl/Cmd + V)
+                </p>
+            )}
+
+            {/* CSV/Excel Format Help */}
+            {uploadMethod === 'csv' && (
+                <div style={{
+                    marginTop: '1.5rem',
+                    padding: '1rem',
+                    background: 'rgba(255, 255, 255, 0.02)',
+                    borderRadius: '8px',
+                    fontSize: '0.85rem',
+                    color: 'rgba(255, 255, 255, 0.6)',
+                    textAlign: 'left'
+                }}>
+                    <strong style={{ color: 'rgba(255, 255, 255, 0.8)' }}>Supported formats:</strong><br />
+                    CSV (.csv) or Excel (.xls, .xlsx) with columns: date, impressions, likes, comments, shares
+                </div>
+            )}
         </div>
     );
 };

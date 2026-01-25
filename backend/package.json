@@ -25,9 +25,13 @@
     "@google-cloud/vision": "^5.3.4",
     "@google/generative-ai": "^0.24.1",
     "@prisma/client": "^6.19.1",
+    "bottleneck": "^2.19.5",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.2.1",
-    "openai": "^6.15.0"
+    "multer": "^2.0.2",
+    "node-cache": "^5.1.2",
+    "openai": "^6.15.0",
+    "sharp": "^0.34.5"
   }
 }

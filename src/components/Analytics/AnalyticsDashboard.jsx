@@ -8,6 +8,7 @@ import AIInsights from './AIInsights';
 import Recommendations from './Recommendations';
 import TimeHeatmap from './TimeHeatmap';
 import TrendAnalysis from './TrendAnalysis';
+import IntelligentWorkflow from './IntelligentWorkflow';
 import * as api from '../../services/api';
 
 export const AnalyticsDashboard = () => {
@@ -49,37 +50,14 @@ export const AnalyticsDashboard = () => {
         }
 
         setIsAnalyzing(true);
-        const toastId = toast.loading('Wiz is analyzing your performance...');
+        const toastId = toast.loading('Analyzing your uploaded data with Gemini...');
 
         try {
-            // First, save the analytics data to the backend
-            for (const post of analyticsData) {
-                const postId = `screenshot-${Date.now()}-${Math.random()}`;
-                const metricsData = {
-                    postedAt: new Date(post.postedAt).toISOString(),
-                    topic: post.topic || 'From Screenshot',
-                    impressions: post.impressions || 0,
-                    likes: post.likes || 0,
-                    comments: post.comments || 0,
-                    shares: post.shares || 0,
-                    clicks: post.clicks || 0,
-                };
-                await api.upsertPostAnalytics(postId, metricsData);
-            }
-
-            // Determine date range from data
-            const dates = analyticsData.map(d => new Date(d.postedAt));
-            const startDate = new Date(Math.min(...dates));
-            const endDate = new Date(Math.max(...dates));
-
-            // Call backend to analyze
-            const analysisReport = await api.analyzePerformance({
-                startDate: startDate.toISOString(),
-                endDate: endDate.toISOString(),
-            });
+            // Analyze uploaded data directly without saving to database
+            const analysisReport = await api.analyzeUploadedData(analyticsData);
 
             setReport(analysisReport);
-            toast.success('✨ Analysis complete!', { id: toastId });
+            toast.success('Analysis complete!', { id: toastId });
 
             // Confetti celebration
             if (window.confetti) {
@@ -102,10 +80,10 @@ export const AnalyticsDashboard = () => {
             {/* Header */}
             <div style={{ marginBottom: '2rem' }}>
                 <h1 style={{ fontSize: '2rem', marginBottom: '0.5rem', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                    <span>📊</span> Analytics Dashboard
+                    AnalyticsDashboard
                 </h1>
                 <p style={{ color: 'var(--text-secondary)', fontSize: '1rem' }}>
-                    Upload your LinkedIn analytics and get AI-powered insights on what's working
+                    Upload your LinkedIn analytics and get actionable insights on what's working
                 </p>
             </div>
 
@@ -148,14 +126,14 @@ export const AnalyticsDashboard = () => {
                                 opacity: isAnalyzing ? 0.5 : 1,
                             }}
                         >
-                            {isAnalyzing ? '🤖 Analyzing...' : '🤖 Analyze with AI'}
+                            {isAnalyzing ? 'Analyzing...' : 'Analyze Data'}
                         </button>
                     </div>
 
-                    {/* AI Insights & Recommendations */}
+                    {/* Strategic Insights */}
                     {report && (
                         <>
-                            <AIInsights insights={report.insights} />
+                            <AIInsights insights={report.insights} aiAnalysis={report.aiAnalysis} />
                             <Recommendations recommendations={report.recommendations} />
                         </>
                     )}
@@ -169,11 +147,14 @@ export const AnalyticsDashboard = () => {
                     padding: '4rem 2rem',
                     color: 'var(--text-secondary)'
                 }}>
-                    <div style={{ fontSize: '4rem', marginBottom: '1rem' }}>📈</div>
-                    <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>No Data Yet</h3>
-                    <p>Upload your LinkedIn analytics CSV to get started</p>
+
+                    <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>No CSV Data Uploaded</h3>
+                    <p>Upload your LinkedIn analytics CSV above, or scroll down to use the Performance Deep Dive</p>
                 </div>
             )}
+
+            {/* Intelligent Analytics Workflow - Always visible */}
+            <IntelligentWorkflow analyticsData={analyticsData} />
         </div>
     );
 };

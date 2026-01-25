@@ -4,35 +4,35 @@ const AudienceSelector = () => {
     const { audience, setAudience } = useApp();
 
     const roles = [
-        { value: 'CEO / Founder', emoji: '👔', description: 'C-Suite executives and founders' },
-        { value: 'Product Manager', emoji: '🎯', description: 'Product strategy and development' },
-        { value: 'Software Engineer', emoji: '💻', description: 'Developers and tech professionals' },
-        { value: 'Marketing Professional', emoji: '📊', description: 'Marketing and growth experts' },
-        { value: 'Sales Professional', emoji: '💼', description: 'Sales and business development' },
-        { value: 'Designer', emoji: '🎨', description: 'UX/UI and creative professionals' },
-        { value: 'Data Scientist', emoji: '📈', description: 'Analytics and data professionals' },
-        { value: 'HR / Recruiter', emoji: '👥', description: 'People and talent professionals' },
-        { value: 'Consultant', emoji: '🤝', description: 'Strategy and advisory roles' },
-        { value: 'Entrepreneur', emoji: '🚀', description: 'Startup founders and business owners' }
+        { value: 'CEO / Founder', description: 'C-Suite executives and founders' },
+        { value: 'Product Manager', description: 'Product strategy and development' },
+        { value: 'Software Engineer', description: 'Developers and tech professionals' },
+        { value: 'Marketing Professional', description: 'Marketing and growth experts' },
+        { value: 'Sales Professional', description: 'Sales and business development' },
+        { value: 'Designer', description: 'UX/UI and creative professionals' },
+        { value: 'Data Scientist', description: 'Analytics and data professionals' },
+        { value: 'HR / Recruiter', description: 'People and talent professionals' },
+        { value: 'Consultant', description: 'Strategy and advisory roles' },
+        { value: 'Entrepreneur', description: 'Startup founders and business owners' }
     ];
 
     const regions = [
-        { value: 'United States', emoji: '🇺🇸', timezone: 'EST/PST' },
-        { value: 'United Kingdom', emoji: '🇬🇧', timezone: 'GMT' },
-        { value: 'Europe', emoji: '🇪🇺', timezone: 'CET' },
-        { value: 'India', emoji: '🇮🇳', timezone: 'IST' },
-        { value: 'Asia Pacific', emoji: '🌏', timezone: 'APAC' },
-        { value: 'Middle East', emoji: '🌍', timezone: 'GST' },
-        { value: 'Latin America', emoji: '🌎', timezone: 'BRT' },
-        { value: 'Global', emoji: '🌐', timezone: 'All' }
+        { value: 'United States', timezone: 'EST/PST' },
+        { value: 'United Kingdom', timezone: 'GMT' },
+        { value: 'Europe', timezone: 'CET' },
+        { value: 'India', timezone: 'IST' },
+        { value: 'Asia Pacific', timezone: 'APAC' },
+        { value: 'Middle East', timezone: 'GST' },
+        { value: 'Latin America', timezone: 'BRT' },
+        { value: 'Global', timezone: 'All' }
     ];
 
     const stages = [
-        { value: 'Student / Entry-Level', emoji: '🎓', description: 'Learning and starting career' },
-        { value: 'Mid-Level Professional', emoji: '📚', description: '3-7 years experience' },
-        { value: 'Senior Professional', emoji: '⭐', description: '7-15 years experience' },
-        { value: 'Leadership / Executive', emoji: '👑', description: 'Director level and above' },
-        { value: 'Career Changer', emoji: '🔄', description: 'Transitioning industries' }
+        { value: 'Student / Entry-Level', description: 'Learning and starting career' },
+        { value: 'Mid-Level Professional', description: '3-7 years experience' },
+        { value: 'Senior Professional', description: '7-15 years experience' },
+        { value: 'Leadership / Executive', description: 'Director level and above' },
+        { value: 'Career Changer', description: 'Transitioning industries' }
     ];
 
     return (
@@ -44,7 +44,7 @@ const AudienceSelector = () => {
                 alignItems: 'center',
                 gap: '0.5rem'
             }}>
-                👥 Target Audience
+                Target Audience
             </h3>
             <p style={{
                 color: 'var(--text-secondary)',
@@ -82,7 +82,7 @@ const AudienceSelector = () => {
                     <option value="" disabled>Select target role...</option>
                     {roles.map(role => (
                         <option key={role.value} value={role.value}>
-                            {role.emoji} {role.value} - {role.description}
+                            {role.value} - {role.description}
                         </option>
                     ))}
                 </select>
@@ -115,7 +115,7 @@ const AudienceSelector = () => {
                 >
                     {regions.map(region => (
                         <option key={region.value} value={region.value}>
-                            {region.emoji} {region.value} ({region.timezone})
+                            {region.value} ({region.timezone})
                         </option>
                     ))}
                 </select>
@@ -148,7 +148,7 @@ const AudienceSelector = () => {
                 >
                     {stages.map(stage => (
                         <option key={stage.value} value={stage.value}>
-                            {stage.emoji} {stage.value} - {stage.description}
+                            {stage.value} - {stage.description}
                         </option>
                     ))}
                 </select>
@@ -164,9 +164,9 @@ const AudienceSelector = () => {
                     borderRadius: '8px'
                 }}>
                     <div style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                        <strong style={{ color: 'var(--accent-primary)' }}>💡 AI Optimization:</strong>
+                        <strong style={{ color: 'var(--accent-primary)' }}>Audience Focus:</strong>
                         <br />
-                        Content will be tailored for <strong>{audience.role}</strong> in <strong>{audience.region}</strong> at <strong>{audience.stage}</strong> level.
+                        Targeting content for <strong>{audience.role}</strong> in <strong>{audience.region}</strong> at <strong>{audience.stage}</strong> level.
                     </div>
                 </div>
             )}
@@ -175,3 +175,4 @@ const AudienceSelector = () => {
 };
 
 export default AudienceSelector;
+

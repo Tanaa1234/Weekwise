@@ -7,6 +7,8 @@ import WeeklyGrid from './components/Calendar/WeeklyGrid';
 import PostView from './components/Post/PostView';
 import ToastContainer from './components/ui/ToastContainer';
 import AnalyticsDashboard from './components/Analytics/AnalyticsDashboard';
+import Navbar from './components/Navigation/Navbar';
+import './App.css';
 
 const AppContent = () => {
   const { generatedAt, generateSchedule, loading, topics, saveSchedule, loadSchedule, clearSchedule } = useApp();
@@ -36,7 +38,7 @@ const AppContent = () => {
         const success = loadSchedule();
         if (success) {
           setIsSaved(true);
-          toast.success('📂 Schedule loaded successfully!');
+          toast.success('Schedule loaded successfully!');
         }
       } else {
         // User chose not to load - clear old data
@@ -73,7 +75,7 @@ const AppContent = () => {
     const success = saveSchedule();
     if (success) {
       setIsSaved(true);
-      toast.success('💾 Schedule saved successfully!');
+      toast.success('Schedule saved successfully!');
     } else {
       toast.error('Failed to save schedule');
     }
@@ -84,143 +86,56 @@ const AppContent = () => {
     if (window.confirm('Clear current schedule? This cannot be undone.')) {
       clearSchedule();
       setIsSaved(false);
-      toast.success('🗑️ Schedule cleared');
+      toast.success('Schedule cleared');
     }
   };
 
   return (
     <div className="container">
-      <header style={{ marginBottom: '2rem', textAlign: 'center' }}>
-        <h1 style={{
-          fontSize: '2.5rem',
-          background: 'linear-gradient(135deg, #6366f1 0%, #a855f7 100%)',
-          WebkitBackgroundClip: 'text',
-          WebkitTextFillColor: 'transparent',
-          fontWeight: '700'
-        }}>📅 Weekwise</h1>
-        <p style={{ color: 'var(--text-secondary)', fontSize: '1.1rem' }}>AI-Powered LinkedIn Content Scheduler</p>
-
-        {/* Tab Navigation */}
-        <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginTop: '1.5rem' }}>
-          <button
-            onClick={() => setActiveTab('scheduler')}
-            style={{
-              padding: '0.75rem 1.5rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: activeTab === 'scheduler' ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)',
-              color: 'white',
-              cursor: 'pointer',
-              fontSize: '1rem',
-              fontWeight: '500',
-              transition: 'all 0.2s'
-            }}
-          >
-            📅 Scheduler
-          </button>
-          <button
-            onClick={() => setActiveTab('analytics')}
-            style={{
-              padding: '0.75rem 1.5rem',
-              borderRadius: '8px',
-              border: 'none',
-              background: activeTab === 'analytics' ? 'var(--accent-primary)' : 'rgba(255,255,255,0.1)',
-              color: 'white',
-              cursor: 'pointer',
-              fontSize: '1rem',
-              fontWeight: '500',
-              transition: 'all 0.2s'
-            }}
-          >
-            📊 Analytics
-          </button>
-        </div>
-      </header>
+      <Navbar activeTab={activeTab} setActiveTab={setActiveTab} />
 
       {activeTab === 'scheduler' ? (
         <main style={{ display: 'grid', gridTemplateColumns: 'minmax(300px, 1fr) 2fr', gap: '2rem', alignItems: 'start' }}>
           {/* Left Column: Inputs */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+          <div className="sidebar">
             <AudienceSelector />
             <TopicInput />
 
             <button
-              className="btn-primary"
+              className="btn-primary glow-on-hover"
               onClick={generateSchedule}
               disabled={loading || topics.length === 0}
-              style={{
-                padding: '1rem',
-                borderRadius: 'var(--radius-md)',
-                fontSize: '1.1rem',
-                cursor: loading || topics.length === 0 ? 'not-allowed' : 'pointer',
-                opacity: loading || topics.length === 0 ? 0.6 : 1
-              }}
             >
-              {loading ? 'Thinking & Planning...' : '✨ Generate Schedule'}
+              {loading ? 'Generating Plan...' : 'Generate 7-Day Plan'}
             </button>
 
             {/* Save Button */}
             {generatedAt && !isSaved && (
-              <button
-                onClick={handleSave}
-                style={{
-                  padding: '1rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '1.1rem',
-                  background: 'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                  border: 'none',
-                  color: 'white',
-                  cursor: 'pointer',
-                  fontWeight: '600',
-                  transition: 'all 0.2s',
-                }}
-              >
-                💾 Save Schedule
+              <button className="btn-save glow-on-hover" onClick={handleSave}>
+                Save Schedule
               </button>
             )}
 
             {/* Saved Indicator */}
             {isSaved && (
-              <div style={{
-                padding: '1rem',
-                borderRadius: 'var(--radius-md)',
-                background: 'rgba(16, 185, 129, 0.1)',
-                border: '1px solid rgba(16, 185, 129, 0.3)',
-                color: '#10b981',
-                textAlign: 'center',
-                fontWeight: '600',
-                fontSize: '1rem'
-              }}>
-                ✓ Schedule Saved
+              <div className="saved-indicator pulse-success">
+                Schedule Saved
               </div>
             )}
 
             {/* Clear Button */}
             {generatedAt && (
-              <button
-                onClick={handleClear}
-                style={{
-                  padding: '0.75rem 1rem',
-                  borderRadius: 'var(--radius-md)',
-                  fontSize: '0.95rem',
-                  background: 'rgba(239, 68, 68, 0.1)',
-                  border: '1px solid rgba(239, 68, 68, 0.3)',
-                  color: '#EF4444',
-                  cursor: 'pointer',
-                  fontWeight: '500',
-                  transition: 'all 0.2s'
-                }}
-              >
-                🗑️ Clear Schedule
+              <button className="btn-clear" onClick={handleClear}>
+                Clear Schedule
               </button>
             )}
           </div>
 
           {/* Right Column: Calendar Output */}
-          <div className="glass-panel" style={{ minHeight: '600px', borderRadius: 'var(--radius-lg)', padding: '2rem' }}>
+          <div className="glass-panel" style={{ minHeight: '600px', padding: '2rem' }}>
             {!generatedAt ? (
-              <div style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: 'var(--text-muted)' }}>
-                <span style={{ fontSize: '3rem', marginBottom: '1rem' }}>📅</span>
+              <div className="empty-state">
+                <span className="empty-state-icon"></span>
                 <p>Add topics and generate your plan.</p>
               </div>
             ) : (
