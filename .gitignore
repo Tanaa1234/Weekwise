@@ -23,3 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 
+
+# Environment files and local databases
+.env
+.env.*
+!.env.example
+*.db
+*.db-journal

@@ -19,14 +19,14 @@ const SMART_RULES = {
         'Entrepreneur': { content: 'Story + Lessons', days: 'Wed-Fri', time: 'Morning', reason: 'Relatable narratives' }
     },
     regions: {
-        'United States': 'Tue-Thu 8-10 AM / 12-1 PM (EST/PST)',
-        'United Kingdom': 'Tue-Thu 8-9 AM / 12 PM (GMT)',
-        'Europe': 'Tue-Thu 8-10 AM (CET)',
-        'India': 'Mon-Fri 9-11 AM / 7-9 PM (IST)',
-        'Asia Pacific': 'Tue-Thu Morning local',
-        'Middle East': 'Sun-Thu 9-11 AM (GST)',
-        'Latin America': 'Tue-Thu 10 AM-12 PM (BRT)',
-        'Global': 'Tue-Thu Overlapping business hours'
+        'United States': { window: 'Tue-Thu 8-10 AM / 12-1 PM (EST/PST)', timezone: 'America/New_York', offset: -5 },
+        'United Kingdom': { window: 'Tue-Thu 8-9 AM / 12 PM (GMT)', timezone: 'Europe/London', offset: 0 },
+        'Europe': { window: 'Tue-Thu 8-10 AM (CET)', timezone: 'Europe/Paris', offset: 1 },
+        'India': { window: 'Mon-Fri 9-11 AM / 7-9 PM (IST)', timezone: 'Asia/Kolkata', offset: 5.5 },
+        'Asia Pacific': { window: 'Tue-Thu Morning local', timezone: 'Asia/Singapore', offset: 8 },
+        'Middle East': { window: 'Sun-Thu 9-11 AM (GST)', timezone: 'Asia/Dubai', offset: 4 },
+        'Latin America': { window: 'Tue-Thu 10 AM-12 PM (BRT)', timezone: 'America/Sao_Paulo', offset: -3 },
+        'Global': { window: 'Tue-Thu Overlapping business hours', timezone: 'UTC', offset: 0 }
     },
     stages: {
         'Student / Entry-Level': { content: 'Questions, Learning', time: 'Evening', reason: 'Exploration mindset' },
@@ -45,6 +45,37 @@ const SMART_RULES = {
     }
 };
 
+/**
+ * Convert time window string to specific time based on region
+ */
+function convertToRegionalTime(timeWindow, region, dayIndex) {
+    const regionData = SMART_RULES.regions[region] || SMART_RULES.regions['United States'];
+
+    // Time slot variations for better distribution
+    const timeSlots = {
+        'Early Morning': ['7:00 AM', '7:30 AM', '8:00 AM', '8:30 AM'],
+        'Morning': ['9:00 AM', '9:30 AM', '10:00 AM', '10:30 AM'],
+        'Late Morning': ['10:30 AM', '11:00 AM', '11:30 AM'],
+        'Mid-day': ['12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM'],
+        'Midday': ['12:00 PM', '12:30 PM', '1:00 PM', '1:30 PM'],
+        'Afternoon': ['2:00 PM', '2:30 PM', '3:00 PM', '3:30 PM'],
+        'Evening': ['6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM'],
+        'Night': ['8:00 PM', '8:30 PM', '9:00 PM'],
+    };
+
+    // Find matching time slot
+    for (const [slot, times] of Object.entries(timeSlots)) {
+        if (timeWindow.includes(slot)) {
+            // Use day index to vary times across the week
+            return times[dayIndex % times.length];
+        }
+    }
+
+    // Default fallback based on day
+    const defaultTimes = ['9:00 AM', '10:00 AM', '12:00 PM', '2:00 PM', '4:00 PM', '6:00 PM', '7:00 PM'];
+    return defaultTimes[dayIndex % defaultTimes.length];
+}
+
 export const generateWeeklyPlan = async (topics, audience) => {
     if (!hasAI) {
         console.warn('No AI provider configured - using mock data');
@@ -55,7 +86,7 @@ export const generateWeeklyPlan = async (topics, audience) => {
 
     // Extract applicable rules based on audience
     const roleRule = SMART_RULES.roles[audience.role] || SMART_RULES.roles['CEO / Founder']; // Default fallback
-    const regionRule = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
+    const regionData = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
     const stageRule = SMART_RULES.stages[audience.stage] || SMART_RULES.stages['Mid-Level Professional'];
 
     const systemPrompt = `You are a senior content strategist specializing in LinkedIn scheduling. You create highly targeted content schedules that strictly follow data-backed posting windows.`;
@@ -81,7 +112,8 @@ CRITICAL: Use these exact time windows for this specific audience.
    - Best Time: ${roleRule.time}
 
 2. **Regional Windows** (${audience.region}):
-   - Window: ${regionRule}
+   - Window: ${regionData.window}
+   - Timezone: ${regionData.timezone}
 
 3. **Career Stage Adjustment** (${audience.stage}):
    - Preference: ${stageRule.time} (${stageRule.reason})
@@ -118,90 +150,271 @@ Return ONLY valid JSON (no markdown):
     return JSON.parse(cleanedResponse);
 };
 
+// Style Templates for different post types
+const STYLE_TEMPLATES = {
+    'Educational': `
+1. VALUE (Clear promise):
+   "Here's how to [Action] avoiding [Pain]:"
+
+2. STEPS (Actionable & concise):
+   "1. Step One
+    2. Step Two
+    3. Step Three"
+
+3. INSIGHT (The 'Aha' moment):
+   "The mistake most people make is X.
+   The fix is Y."
+
+4. TAKEAWAY (Summary):
+   "Bottom line: [Core lesson]."`,
+
+    'Story': `
+1. HOOK (The conflict):
+   "I made a mistake that cost me [X].
+   Here's what happened."
+
+2. JOURNEY (The struggle):
+   "I tried A.
+   I tried B.
+   Nothing worked."
+
+3. TURNING POINT (The realization):
+   "Then I realized..."
+
+4. LESSON (The moral):
+   "Success isn't about X.
+   It's about Y."`,
+
+    'Case Study': `
+1. RESULT (The outcome):
+   "How we turned [X] into [Y] in [Time]."
+
+2. PROBLEM (The barrier):
+   "We were stuck at [metric].
+   The old way wasn't working."
+
+3. SOLUTION (The fix):
+   "We shifted focus to [Strategy].
+   Here's the breakdown:
+   • Action 1
+   • Action 2"
+
+4. METRICS (The proof):
+   "Result: +X% increase in [Metric]."`,
+
+    'Contrarian': `
+1. OPINION (The hot take):
+   "Stop doing [Popular Thing].
+   It's killing your [Result]."
+
+2. ARGUMENT (The why):
+   "Everyone says X.
+   But the data shows Y."
+
+3. EVIDENCE (The proof):
+   "When you focus on X, you lose Z."
+
+4. CHALLENGE (The call out):
+   "Are you brave enough to try [Alternative]?"`,
+
+    'Listicle': `
+1. TITLE (The collection):
+   "5 tools to 10x your [Result]:"
+
+2. LIST (The items - succinct):
+   "1. [Tool/Tip 1]: [Benefit]
+    2. [Tool/Tip 2]: [Benefit]
+    3. [Tool/Tip 3]: [Benefit]
+    4. [Tool/Tip 4]: [Benefit]
+    5. [Tool/Tip 5]: [Benefit]"
+
+3. SUMMARY (The best one):
+   "If you only pick one, start with #3."`,
+
+    'Default': `
+1. HOOK (Contrast):
+   "Most teams know the names.
+   Few see the map."
+
+2. EMPATHY (Connection):
+   "Do you ever feel like..."
+
+3. INSIGHT (The shift):
+   "Maybe it's not about X.
+   It's about Y."
+
+4. VALUE (The dots):
+   "This connects the dots:
+    • Point 1
+    • Point 2"
+
+5. CLOSE (Action):
+   "Once you see it, it makes sense."`
+};
+
 export const generateTargetedPost = async (topic, audience, specificContext, postType) => {
     if (!hasAI) {
         return mockTargetedPost(topic, specificContext, postType);
     }
 
-    const systemPrompt = `You are an expert LinkedIn ghostwriter who writes in a distinctive, high-impact style.`;
+    const systemPrompt = `You are Weekwise AI, operating as a team of domain experts executing a full content workflow.`;
 
-    const userPrompt = `Write a high-performing LinkedIn post that stops the scroll.
+    // Select the best template or fall back to Default
+    const selectedTemplate = STYLE_TEMPLATES[postType] || STYLE_TEMPLATES['Default'];
 
-<context>
+    const userPrompt = `Execute the complete Weekwise expert workflow for this content idea.
+
+<input>
 Topic: ${topic}
-Audience: ${audience.role} in ${audience.region}
+Audience: ${audience.role} in ${audience.region} (${audience.stage})
 Post Style: ${postType}
-Key Information: ${specificContext}
-</context>
+Key Context: ${specificContext}
+</input>
 
-<writing_style>
-CRITICAL: Use this exact writing pattern:
+────────────────────────────────
+STEP 1 — IDEA INTELLIGENCE
+ROLE: Senior Content Strategist (20+ years)
 
-1. HOOK (2 short lines that create contrast):
-   "Most teams know the names.
-   Few see the map."
+Extract and define:
+- Core idea (the ONE message)
+- Emotional trigger (what feeling drives sharing?)
+- Intended audience reaction (what should they think/do?)
+- Strategic differentiation (why THIS angle matters now)
 
-2. EMPATHY (connect with reader's pain):
-   "Do you ever feel like you know X…
-   but something still doesn't fully click?"
+Make the idea sharp, audience-relevant, and differentiated.
 
-3. PATTERN (show the cycle they're stuck in):
-   "You do A.
-   You do B.
-   You add more C.
-   And yet D keeps happening."
+────────────────────────────────
+STEP 2 — CONTENT CREATION
+ROLE: CMO at Fortune 500 company (20+ years)
 
-4. REFRAME (shift perspective):
-   "Maybe it's not about X.
-   Maybe it's about Y."
+Structure: ${selectedTemplate}
 
-5. INSIGHT (reveal the connection):
-   "Show how things connect:
-   from A → to B → to C → to D."
+Create executive-level content that:
+- Opens with unexpected insight or bold contrarian statement
+- Uses specific examples, data, frameworks (be concrete)
+- Shows pattern recognition from deep experience
+- Challenges conventional wisdom strategically
+- Uses industry-specific terminology naturally
+- Feels like exclusive insider knowledge
+- Varies voice and energy based on message
+- NO generic phrases ("game-changer", "unlock potential")
+- Short, punchy lines (max 10-12 words per line)
+- Ends with thought-provoking question or challenge
 
-6. EXPAND (go beyond the obvious):
-   "X goes beyond Y.
-   Y is part of the picture, not the whole map."
+────────────────────────────────
+STEP 3 — GRAPHIC DESIGN
+ROLE: Senior Graphic Designer at global MNC (25+ years)
 
-7. CONTRAST (show what others miss):
-   "Most teams do X.
-   Attackers/Winners don't."
+Design concept for:
+1. LinkedIn carousel (multi-slide breakdown)
+2. Single banner/cover image
+3. High-CTR thumbnail
 
-8. VALUE (what they'll learn):
-   "This [content] connects the dots:
-    • Point 1
-    • Point 2
-    • Point 3
-    • Point 4
-    • Point 5"
+Apply expert principles:
+- Strong visual hierarchy
+- Intentional whitespace (30-40% of space)
+- Typography weight for emphasis (bold headers, light body)
+- Color contrast aligned with emotion
+- Clear focal point per visual
+- Message communicates WITHOUT caption
 
-9. CLOSE (simple CTA):
-   "Once you see it end-to-end, it makes sense.
-   👉 [Action]. [Link placeholder]."
+Ensure visuals amplify the idea, not just decorate.
 
-10. HASHTAGS (3-5 relevant):
-    #Topic #Industry #Strategy
+────────────────────────────────
+STEP 4 — THUMBNAIL OPTIMIZATION
+ROLE: Performance Creative Director (15+ years in growth)
 
-RULES:
-- Short lines (max 10-12 words)
-- No fluff or filler
-- Create contrast and tension
-- Use "→" for flow
-- Use "•" for lists
-- One idea per line
-- White space is power
-- End with clarity, not hype
-</writing_style>
+Create scroll-stopping thumbnail:
+- ONE clear promise
+- ONE dominant focal element
+- ONE emotional trigger
+- Instant readability (under 1 second)
+- Mobile-optimized
+- Removes anything weakening clarity
 
-Return ONLY valid JSON:
+────────────────────────────────
+STEP 5 — PERFORMANCE PREDICTION
+ROLE: Senior Data & Growth Analyst (10+ years)
+
+Predict:
+- Expected engagement rate and reach
+- Why this content will succeed/fail
+- Content pattern analysis
+- Optimal posting time
+- Risk factors
+
+Base predictions on content psychology, timing, and audience match.
+
+────────────────────────────────
+
+OUTPUT FORMAT (JSON):
 {
-  "content": "the full post text in the style above",
-  "graphicConcept": "visual concept matching the metaphor used (e.g., 'Map-style graphic showing MITRE frameworks as interconnected territories with a red path showing attack flow')"
+  "content": "Complete post text (executive-level, varied voice, ${postType} structure)",
+  
+  "ideaIntelligence": {
+    "coreIdea": "The ONE central message",
+    "emotionalTrigger": "Primary emotion driving engagement",
+    "audienceReaction": "Intended thought/action",
+    "differentiation": "Why this angle matters now"
+  },
+  
+  "graphicConcept": {
+    "carousel": {
+      "title": "Carousel main title",
+      "description": "Visual flow and slide-by-slide breakdown",
+      "slides": ["Slide 1 concept", "Slide 2 concept", "..."],
+      "designPrinciples": "Hierarchy, whitespace, color strategy"
+    },
+    "banner": {
+      "title": "Single image title",
+      "description": "Focal point, typography, color emotion",
+      "visualHierarchy": "What the eye sees first/second/third"
+    },
+    "thumbnail": {
+      "title": "Scroll-stopping thumbnail",
+      "description": "Single promise, dominant element, clarity under 1 second",
+      "focalElement": "The one thing that grabs attention"
+    }
+  },
+  
+  "performancePrediction": {
+    "expectedEngagement": "Percentage estimate with reasoning",
+    "expectedReach": "Reach estimate with factors",
+    "successFactors": ["Factor 1", "Factor 2", "..."],
+    "riskFactors": ["Risk 1", "Risk 2", "..."],
+    "optimalPostTime": "Best time with reasoning"
+  },
+  
+  "platformGuidance": {
+    "linkedin": "LinkedIn-specific optimization notes",
+    "twitter": "X/Twitter adaptation strategy",
+    "instagram": "Instagram visual/caption approach"
+  }
 }`;
 
     const response = await callAI(systemPrompt, userPrompt);
     const cleanedResponse = response.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
-    return JSON.parse(cleanedResponse);
+
+    try {
+        const result = JSON.parse(cleanedResponse);
+
+        // Return in format expected by existing code, but store extended data
+        return {
+            content: result.content,
+            graphicConcept: JSON.stringify(result.graphicConcept || {}),
+            ideaIntelligence: result.ideaIntelligence,
+            performancePrediction: result.performancePrediction,
+            platformGuidance: result.platformGuidance,
+            fullWorkflow: result
+        };
+    } catch (e) {
+        console.error('Failed to parse enhanced workflow response:', e);
+        // Fallback to simple format
+        return {
+            content: cleanedResponse,
+            graphicConcept: "Expert visual concept with strong hierarchy and emotional resonance"
+        };
+    }
 };
 
 export const refinePostDraft = async (originalContent, instruction) => {
@@ -209,10 +422,10 @@ export const refinePostDraft = async (originalContent, instruction) => {
         return mockRefinement(originalContent, instruction);
     }
 
-    const systemPrompt = `You are Wiz, a LinkedIn content refinement assistant. You modify posts based on user instructions while maintaining the core message and distinctive writing style.`;
+    const systemPrompt = `You are Wiz, an elite content strategist with 20+ years of marketing leadership experience. You refine posts with the precision of a seasoned CMO—maintaining strategic depth while executing the user's specific instructions. You never dilute the expertise or make content generic.`;
 
     const userPrompt = `TASK:
-Refine the LinkedIn post below based on the user's instruction.
+Refine this executive-level LinkedIn post based on the user's instruction.
 
 POST:
 """
@@ -222,22 +435,29 @@ ${originalContent}
 USER INSTRUCTION:
 "${instruction}"
 
-RULES:
-1. Modify ONLY the post content based on the instruction
-2. Maintain the short, punchy line style (max 10-12 words per line)
-3. Keep the core message and key points
-4. Do NOT add explanations or meta-commentary
-5. Do NOT repeat the instruction in the output
-6. Return ONLY the refined post content, nothing else
+EXPERT REFINEMENT RULES:
+1. Execute the instruction precisely while maintaining executive-level sophistication
+2. Keep the insider knowledge, specific examples, and expert perspective
+3. Maintain the distinctive voice and authority
+4. If shortening: cut fluff but keep concrete details and insights
+5. If adding elements: match the existing level of specificity and expertise
+6. Preserve any data points, frameworks, or unique angles
+7. Keep the post feeling fresh and distinct—avoid generic marketing speak
+8. Short, punchy lines (max 10-12 words per line) unless instruction says otherwise
+9. Return ONLY the refined post content, nothing else
 
-COMMON INSTRUCTIONS:
-- "Make it shorter" → Cut to 60% length, keep impact
-- "More professional" → Remove emojis, formal tone
-- "Add a question" → End with engagement question
-- "More emojis" → Add relevant emojis throughout
-- "Add urgency" → Add time-sensitive language
-- "Simplify" → Use simpler words, shorter sentences
-- Custom instructions → Follow exactly as stated
+COMMON INSTRUCTIONS INTERPRETED:
+- "Make it shorter" → Cut length by 40%, keep all key insights and specific examples
+- "More professional" → Elevate language, remove casual elements, keep authority
+- "Add a question" → End with a thought-provoking, strategic question
+- "More emojis" → Add sparingly and strategically, maintain sophistication
+- "Add urgency" → Use time-sensitive language without losing credibility
+- "Simplify" → Clarify without dumbing down; maintain insight depth
+- "Make it bolder" → Amplify contrarian or provocative angles
+- Custom instructions → Execute exactly while preserving expert quality
+
+OUTPUT FORMAT:
+Return ONLY the refined post text. No explanations, no meta-commentary, no introduction.
 
 Return ONLY the refined post content:`;
 
@@ -251,7 +471,7 @@ const mockGenerateWeeklyPlan = (topicsInput, audience) => {
 
     // Extract applicable rules based on audience
     const roleRule = SMART_RULES.roles[audience.role] || SMART_RULES.roles['CEO / Founder'];
-    const regionRule = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
+    const regionData = SMART_RULES.regions[audience.region] || SMART_RULES.regions['United States'];
     const stageRule = SMART_RULES.stages[audience.stage] || SMART_RULES.stages['Mid-Level Professional'];
 
     const usedIndices = new Set();
@@ -283,17 +503,18 @@ const mockGenerateWeeklyPlan = (topicsInput, audience) => {
 
         const selected = topics[bestTopicIndex];
 
-        // Combine rules for reasoning
+        // Generate specific posting time using the new conversion function
         const timeWindow = roleRule.time;
         const intent = selected.type;
+        const specificTime = convertToRegionalTime(timeWindow, audience.region, i);
 
         return {
             id: `mock_id_${i}`,
             day: slot.day,
             topic: selected.text,
             intent: intent,
-            time: timeWindow, // Use the role-based best time
-            reasoning: `Scheduled ${intent} on ${slot.day} at ${timeWindow} to optimized for ${audience.role} (${roleRule.reason}). Aligns with ${audience.region} peak hours.`,
+            time: specificTime,
+            reasoning: `Scheduled ${intent} on ${slot.day} at ${specificTime} to optimize for ${audience.role} (${roleRule.reason}). Aligns with ${audience.region} peak hours (${regionData.window}).`,
             draftContent: null,
             graphicIdea: null
         };

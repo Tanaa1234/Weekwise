@@ -228,3 +228,103 @@ export const comparePostsWithScreenshots = async (formData) => {
 
     return await response.json();
 };
+
+/**
+ * Repurpose post for another platform
+ */
+export const repurposePost = async (postId, platform) => {
+    const response = await fetch(`${API_URL}/posts/${postId}/repurpose`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform })
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to repurpose post');
+    }
+
+    return await response.json();
+};
+
+/**
+ * Generate graphic idea
+ */
+export const generateGraphic = async (postId, platform) => {
+    const response = await fetch(`${API_URL}/posts/${postId}/graphic`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ platform })
+    });
+
+    if (!response.ok) {
+        throw new Error('Failed to generate graphic');
+    }
+
+    return await response.json();
+};
+
+export const comparePlatforms = async (topic) => {
+    const response = await fetch(`${API_URL}/analytics/compare`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic })
+    });
+    if (!response.ok) throw new Error('Failed to compare platforms');
+    return await response.json();
+};
+
+export const predictPerformance = async (content, platform) => {
+    const response = await fetch(`${API_URL}/analytics/predict`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content, platform })
+    });
+    if (!response.ok) throw new Error('Failed to predict performance');
+    return await response.json();
+};
+
+export const analyzeVideoMetrics = async (metrics) => {
+    // Simulate API delay
+    await new Promise(r => setTimeout(r, 1000));
+
+    return {
+        suggestions: [
+            { platform: 'TikTok', tip: '⚠️ Hook drop-off at 3s. Start with action immediately.' },
+            { platform: 'Instagram', tip: 'ℹ️ Good retention. Add "Save this" call-to-action.' },
+            { platform: 'YouTube', tip: '✅ Excellence pace. Consider a subscriber prompt at 45s.' }
+        ]
+    };
+};
+
+export const identifyContentGaps = async (topics) => {
+    const response = await fetch(`${API_URL}/analytics/content-gaps`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topics })
+    });
+    if (!response.ok) throw new Error('Failed to identify content gaps');
+    return await response.json();
+};
+
+export const analyzePerformanceExtremes = async (data) => {
+    const response = await fetch(`${API_URL}/analytics/performance-extremes`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    });
+    if (!response.ok) throw new Error('Failed to analyze performance extremes');
+    return await response.json();
+};
+
+/**
+ * Generate a targeted post for a specific topic (e.g., from content gaps)
+ */
+export const generateTargetedPost = async (topic, context, type = 'Educational') => {
+    const response = await fetch(`${API_URL}/posts/generate-targeted`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ topic, context, type })
+    });
+    if (!response.ok) throw new Error('Failed to generate targeted post');
+    return await response.json();
+};

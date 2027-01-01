@@ -322,6 +322,110 @@ export function generateInsights(analysis) {
     return insights;
 }
 
+/**
+ * Repurpose content for different platforms
+ */
+export async function repurposeContent(originalText, targetPlatform) {
+    // Check cache
+    const cacheKey = getCacheKey('repurpose', `${targetPlatform}:${originalText}`);
+    const cached = getCached(cacheKey);
+    if (cached) return cached;
+
+    try {
+        const systemPrompt = `You are an expert social media content strategist with 20+ years of experience adapting content across platforms. You understand the unique psychology, format, and best practices of each platform.`;
+        
+        const userPrompt = `Transform this LinkedIn post for ${targetPlatform}. Make it platform-native and highly engaging.
+
+ORIGINAL LINKEDIN POST:
+"""
+${originalText}
+"""
+
+TARGET PLATFORM: ${targetPlatform}
+
+PLATFORM-SPECIFIC GUIDELINES:
+
+${targetPlatform === 'X' || targetPlatform === 'Twitter' ? `
+X/TWITTER STRATEGY:
+- Ultra-concise: 280 characters MAX
+- Hook in first 10 words
+- Break into thread if needed (numbered: 1/, 2/, etc.)
+- Use 1-2 relevant hashtags max
+- No line breaks unless absolutely necessary
+- Direct, punchy language
+- Remove all fluff
+- End with engagement question or call-to-action
+` : targetPlatform === 'Instagram' ? `
+INSTAGRAM STRATEGY:
+- Visual-first caption approach
+- Start with an attention-grabbing hook
+- Line breaks for readability (every 2-3 lines)
+- More emotional and personal tone
+- Use 5-10 strategic hashtags at the end
+- Emojis for visual breaks (but don't overdo)
+- Story-driven narrative
+- Call-to-action: "Save this" or "Share with someone who needs this"
+` : `
+LINKEDIN STRATEGY (refinement):
+- Professional yet conversational
+- Strategic line breaks for readability
+- Story-driven with insights
+- 2-4 relevant hashtags
+- Clear value proposition
+`}
+
+CRITICAL RULES:
+1. Completely rewrite for the platform - don't just shorten/lengthen
+2. Match the platform's native voice and psychology
+3. Maintain the core message and value
+4. Make it feel like it was written FOR that platform originally
+5. Return ONLY the rewritten post content - no explanations, no labels, no meta-commentary
+
+OUTPUT FORMAT: Just the post text, ready to copy-paste.`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+        const rewritten = result.replace(/```/g, '').trim();
+
+        setCached(cacheKey, rewritten, 3600);
+        return rewritten;
+    } catch (error) {
+        console.error('Content repurposing error:', error);
+        return originalText; // Fallback
+    }
+}
+
+/**
+ * Analyze video metrics using Gemini to generate improvement suggestions
+ */
+export async function analyzeVideoMetrics(metrics) {
+    try {
+        const systemPrompt = "You are a video marketing analytics expert. You analyze performance data to provide actionable optimization tips.";
+        const userPrompt = `Analyze the following video performance metrics and provide specific, actionable suggestions to improve retention and reach for each platform.
+
+Metrics:
+${JSON.stringify(metrics, null, 2)}
+
+Return ONLY valid JSON (no markdown):
+{
+  "suggestions": [
+     { "platform": "YouTube", "tip": "specific advice based on data" },
+     { "platform": "TikTok", "tip": "specific advice based on data" },
+     { "platform": "Instagram", "tip": "specific advice based on data" }
+  ]
+}`;
+
+        const result = await callAI(systemPrompt, userPrompt);
+        const cleaned = result.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const parsed = JSON.parse(cleaned);
+        return parsed.suggestions || [];
+    } catch (error) {
+        console.error('Video analysis error:', error);
+        return [
+            { platform: "General", tip: "Focus on first 3 seconds to improve retention." }
+        ];
+    }
+}
+
 export default {
     analyzeSentiment,
     extractEntities,
@@ -330,4 +434,6 @@ export default {
     analyzeContent,
     extractTopics,
     generateInsights,
+    repurposeContent,
+    analyzeVideoMetrics
 };

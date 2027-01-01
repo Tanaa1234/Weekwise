@@ -4,9 +4,40 @@ import * as XLSX from 'xlsx';
 import toast from 'react-hot-toast';
 import { analyzeScreenshot, analyzeContent } from '../../services/api.js';
 
-export const UploadSection = ({ onDataParsed }) => {
+const UploadSection = ({ onDataParsed }) => {
     const [isUploading, setIsUploading] = useState(false);
     const [uploadMethod, setUploadMethod] = useState('csv'); // 'csv' or 'image'
+
+    const [platform, setPlatform] = useState('linkedin');
+
+    const platforms = [
+        { id: 'linkedin', name: 'LinkedIn', icon: '📝' },
+        { id: 'twitter', name: 'X / Twitter', icon: '🐦' },
+        { id: 'instagram', name: 'Instagram', icon: '📸' },
+        { id: 'youtube', name: 'YouTube', icon: '▶️' }
+    ];
+
+    const handleLoadDemo = () => {
+        const demoData = Array.from({ length: 30 }, (_, i) => {
+            const date = new Date();
+            date.setDate(date.getDate() - (30 - i));
+            return {
+                id: `demo-${i}`,
+                platform: platform,
+                date: date,
+                postedAt: date,
+                content: `Demo ${platforms.find(p => p.id === platform).name} Post ${i + 1}: Discussing trends. #${i % 2 === 0 ? 'Tech' : 'Marketing'}`,
+                topic: i % 2 === 0 ? 'Tech Trends' : 'Marketing Strategy',
+                impressions: Math.floor(Math.random() * 5000) + 1000,
+                likes: Math.floor(Math.random() * 200) + 20,
+                comments: Math.floor(Math.random() * 50) + 5,
+                shares: Math.floor(Math.random() * 20) + 2,
+                clicks: Math.floor(Math.random() * 300) + 10,
+            };
+        });
+        onDataParsed(demoData);
+        toast.success(`Loaded demo ${platforms.find(p => p.id === platform).name} data`);
+    };
 
     // Add paste event listener for clipboard images
     useEffect(() => {
@@ -61,20 +92,17 @@ export const UploadSection = ({ onDataParsed }) => {
             complete: (results) => {
                 try {
                     console.log('CSV Headers:', Object.keys(results.data[0] || {}));
-                    console.log('First row sample:', results.data[0]);
 
-                    // Flexible column mappings for different LinkedIn export formats
                     const COLUMN_MAPPINGS = {
-                        date: ['Date', 'Published Date', 'Post Date', 'date', 'published_date', 'Created Date'],
-                        content: ['Update', 'Content', 'Post', 'post_text', 'text', 'Post Text', 'Description'],
-                        impressions: ['Impressions (total)', 'Impressions', 'Total Impressions', 'Impressions (organic)', 'Organic Impressions', 'impressions', 'Reach'],
-                        likes: ['Reactions (total)', 'Reactions', 'Likes', 'Total Reactions', 'Reactions (organic)', 'likes', 'reactions', 'Engagements'],
-                        comments: ['Comments (total)', 'Comments', 'Total Comments', 'Comments (organic)', 'comments'],
-                        shares: ['Reposts (total)', 'Reposts', 'Shares', 'Total Shares', 'Reposts (organic)', 'shares', 'reposts'],
-                        clicks: ['Clicks (total)', 'Clicks', 'Link Clicks', 'Total Clicks', 'Clicks (organic)', 'clicks', 'CTR', 'Click-through rate']
+                        date: ['Date', 'Published Date', 'Post Date', 'date', 'published_date', 'Created Date', 'Time'],
+                        content: ['Update', 'Content', 'Post', 'post_text', 'text', 'Post Text', 'Description', 'Tweet', 'Caption'],
+                        impressions: ['Impressions (total)', 'Impressions', 'Total Impressions', 'Impressions (organic)', 'Organic Impressions', 'impressions', 'Reach', 'Views'],
+                        likes: ['Reactions (total)', 'Reactions', 'Likes', 'Total Reactions', 'Reactions (organic)', 'likes', 'reactions', 'Engagements', 'Favorites'],
+                        comments: ['Comments (total)', 'Comments', 'Total Comments', 'Comments (organic)', 'comments', 'Replies'],
+                        shares: ['Reposts (total)', 'Reposts', 'Shares', 'Total Shares', 'Reposts (organic)', 'shares', 'reposts', 'Retweets'],
+                        clicks: ['Clicks (total)', 'Clicks', 'Link Clicks', 'Total Clicks', 'Clicks (organic)', 'clicks', 'CTR', 'Click-through rate', 'Url Clicks']
                     };
 
-                    // Helper: Find column value from multiple possible names
                     const findColumn = (row, possibleNames) => {
                         for (const name of possibleNames) {
                             if (row[name] !== undefined && row[name] !== '') {
@@ -84,7 +112,6 @@ export const UploadSection = ({ onDataParsed }) => {
                         return null;
                     };
 
-                    // Helper: Parse numbers (handles commas, percentages, whitespace)
                     const parseNumber = (value) => {
                         if (!value) return 0;
                         const cleaned = String(value).replace(/[,%\s]/g, '');
@@ -92,18 +119,16 @@ export const UploadSection = ({ onDataParsed }) => {
                         return isNaN(num) ? 0 : Math.round(num);
                     };
 
-                    // Helper: Parse dates (handles multiple formats)
                     const parseDate = (dateStr) => {
                         if (!dateStr) return new Date();
                         const nativeDate = new Date(dateStr);
                         if (!isNaN(nativeDate.getTime())) {
                             return nativeDate;
                         }
-                        console.warn(`Could not parse date: ${dateStr}, using current date`);
                         return new Date();
                     };
 
-                    const parsedData = results.data.map(row => {
+                    const parsedData = results.data.map((row, index) => {
                         const dateStr = findColumn(row, COLUMN_MAPPINGS.date);
                         const impressionsStr = findColumn(row, COLUMN_MAPPINGS.impressions);
                         const likesStr = findColumn(row, COLUMN_MAPPINGS.likes);
@@ -113,8 +138,12 @@ export const UploadSection = ({ onDataParsed }) => {
                         const content = findColumn(row, COLUMN_MAPPINGS.content);
 
                         return {
+                            id: `${platform}-${index}-${Date.now()}`,
+                            platform: platform,
                             date: parseDate(dateStr),
+                            postedAt: parseDate(dateStr),
                             content: content || '',
+                            topic: content ? content.substring(0, 30) : 'Unknown',
                             impressions: parseNumber(impressionsStr),
                             likes: parseNumber(likesStr),
                             comments: parseNumber(commentsStr),
@@ -129,9 +158,8 @@ export const UploadSection = ({ onDataParsed }) => {
                         return;
                     }
 
-                    console.log('Parsed data:', parsedData);
                     onDataParsed(parsedData);
-                    toast.success(`Parsed ${parsedData.length} posts`, { id: toastId });
+                    toast.success(`Parsed ${parsedData.length} ${platforms.find(p => p.id === platform).name} posts`, { id: toastId });
                     setIsUploading(false);
                 } catch (error) {
                     console.error('CSV parsing error:', error);
@@ -156,23 +184,14 @@ export const UploadSection = ({ onDataParsed }) => {
             try {
                 const data = new Uint8Array(e.target.result);
                 const workbook = XLSX.read(data, { type: 'array' });
-
-                // Get first sheet
                 const firstSheetName = workbook.SheetNames[0];
                 const worksheet = workbook.Sheets[firstSheetName];
-
-                // LinkedIn exports have empty rows at the top, so we need to find where the data starts
-                // Convert entire sheet to JSON array to inspect it
                 const allRows = XLSX.utils.sheet_to_json(worksheet, {
-                    header: 1,  // Use array of arrays format
+                    header: 1,
                     defval: '',
-                    blankrows: true  // Include blank rows so we can find the header
+                    blankrows: true
                 });
 
-                console.log('Total rows in sheet:', allRows.length);
-                console.log('First 20 rows:', allRows.slice(0, 20));
-
-                // Find the header row (the one with "Date" column)
                 let headerRowIndex = -1;
                 let headerRow = null;
 
@@ -186,19 +205,12 @@ export const UploadSection = ({ onDataParsed }) => {
                 }
 
                 if (headerRowIndex === -1) {
-                    console.error('Could not find header row with "Date" column');
                     toast.error('Invalid LinkedIn export format. Expected "Date" column.', { id: toastId });
                     setIsUploading(false);
                     return;
                 }
 
-                console.log('Found header row at index:', headerRowIndex);
-                console.log('Headers:', headerRow);
-
-                // Get data rows (everything after the header)
                 const dataRows = allRows.slice(headerRowIndex + 1);
-
-                // Convert to objects using the header row
                 const jsonData = dataRows.map(row => {
                     const obj = {};
                     headerRow.forEach((header, index) => {
@@ -209,10 +221,6 @@ export const UploadSection = ({ onDataParsed }) => {
                     return obj;
                 }).filter(obj => Object.keys(obj).length > 0);
 
-                console.log('Data rows found:', jsonData.length);
-                console.log('First 3 data rows:', jsonData.slice(0, 3));
-
-                // Use the same column mappings as CSV
                 const COLUMN_MAPPINGS = {
                     date: ['Date', 'Published Date', 'Post Date', 'date', 'published_date', 'Created Date'],
                     content: ['Update', 'Content', 'Post', 'post_text', 'text', 'Post Text', 'Description'],
@@ -245,7 +253,6 @@ export const UploadSection = ({ onDataParsed }) => {
                     if (!isNaN(nativeDate.getTime())) {
                         return nativeDate;
                     }
-                    console.warn(`Could not parse date: ${dateStr}, using current date`);
                     return new Date();
                 };
 
@@ -259,6 +266,8 @@ export const UploadSection = ({ onDataParsed }) => {
                     const content = findColumn(row, COLUMN_MAPPINGS.content);
 
                     return {
+                        id: `${platform}-${index}-${Date.now()}`,
+                        platform: platform,
                         date: parseDate(dateStr),
                         postedAt: parseDate(dateStr),
                         content: content || '',
@@ -270,26 +279,16 @@ export const UploadSection = ({ onDataParsed }) => {
                         clicks: parseNumber(clicksStr),
                     };
                 }).filter(item => {
-                    // Keep rows with ANY metric > 0
                     return item.impressions > 0 || item.likes > 0 ||
                         item.comments > 0 || item.shares > 0 || item.clicks > 0;
                 });
 
-                console.log('Parsed', parsedData.length, 'valid rows');
-                if (parsedData.length > 0) {
-                    console.log('Sample:', parsedData[0]);
-                }
-
                 if (parsedData.length === 0) {
-                    toast.error(
-                        'No valid data found. Check browser console for details.',
-                        { id: toastId, duration: 5000 }
-                    );
+                    toast.error('No valid data found.', { id: toastId });
                     setIsUploading(false);
                     return;
                 }
 
-                console.log('Parsed Excel data:', parsedData);
                 onDataParsed(parsedData);
                 toast.success(`Parsed ${parsedData.length} posts from Excel`, { id: toastId });
                 setIsUploading(false);
@@ -300,11 +299,6 @@ export const UploadSection = ({ onDataParsed }) => {
             }
         };
 
-        reader.onerror = () => {
-            toast.error('Failed to read Excel file', { id: toastId });
-            setIsUploading(false);
-        };
-
         reader.readAsArrayBuffer(file);
     };
 
@@ -313,29 +307,24 @@ export const UploadSection = ({ onDataParsed }) => {
         const toastId = toast.loading('Analyzing screenshot...');
 
         try {
-            // Call backend API with Google Vision
             const result = await analyzeScreenshot(file);
-
-            console.log('Vision API result:', result);
 
             if (!result.success) {
                 throw new Error('Analysis failed');
             }
 
-            // Extract metrics from Vision API response
             const metrics = result.extractedData || {};
             const visionData = result.vision || {};
 
-            // Show analysis results
             toast.success(
-                `Extracted: ${visionData.textConfidence || 95}% accuracy\n` +
-                `Quality Score: ${result.contentQuality?.score || 'N/A'}`,
-                { id: toastId, duration: 5000 }
+                `Extracted: ${visionData.textConfidence || 95}% accuracy`,
+                { id: toastId }
             );
 
-            // If we have metrics, parse them
             if (metrics.impressions || metrics.likes) {
                 const parsedData = [{
+                    id: `vision-${Date.now()}`,
+                    platform: platform,
                     date: new Date(),
                     content: visionData.text || '',
                     impressions: metrics.impressions || 0,
@@ -347,27 +336,18 @@ export const UploadSection = ({ onDataParsed }) => {
 
                 onDataParsed(parsedData);
             } else {
-                // Show extracted text and quality analysis
-                toast(
-                    `Extracted Text:\n${visionData.text?.substring(0, 100)}...\n\n` +
-                    `Quality: ${result.contentQuality?.grade || 'N/A'}`,
-                    { duration: 8000 }
-                );
+                toast('Analysis complete but no metrics found');
             }
 
             setIsUploading(false);
         } catch (error) {
             console.error('Screenshot analysis error:', error);
-            toast.error(
-                'Failed to analyze screenshot. Please try:\n' +
-                '1. Ensure image is clear and readable\n' +
-                '2. Use a LinkedIn analytics screenshot\n' +
-                '3. Try uploading CSV instead',
-                { id: toastId, duration: 6000 }
-            );
+            toast.error('Failed to analyze screenshot', { id: toastId });
             setIsUploading(false);
         }
     };
+
+    const activePlatform = platforms.find(p => p.id === platform) || platforms[0];
 
     return (
         <div style={{
@@ -389,52 +369,88 @@ export const UploadSection = ({ onDataParsed }) => {
                     Upload Analytics Data
                 </h3>
                 <p style={{ color: 'rgba(255, 255, 255, 0.6)', fontSize: '0.95rem' }}>
-                    Upload a CSV file or screenshot of your LinkedIn analytics
+                    Upload a CSV file or screenshot of your analytics
                 </p>
             </div>
 
+            {/* Platform Selector */}
+            <div style={{ marginBottom: '2rem' }}>
+                <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    1. Select Platform
+                </p>
+                <div style={{ display: 'flex', gap: '0.8rem', justifyContent: 'center', flexWrap: 'wrap' }}>
+                    {platforms.map(p => (
+                        <button
+                            key={p.id}
+                            onClick={() => setPlatform(p.id)}
+                            style={{
+                                padding: '0.6rem 1.2rem',
+                                borderRadius: '10px',
+                                border: platform === p.id ? '2px solid var(--accent-primary)' : '1px solid rgba(255,255,255,0.1)',
+                                background: platform === p.id ? 'rgba(99, 102, 241, 0.1)' : 'rgba(0,0,0,0.2)',
+                                color: platform === p.id ? 'white' : 'var(--text-secondary)',
+                                cursor: 'pointer',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '0.5rem',
+                                transition: 'all 0.2s',
+                                fontWeight: platform === p.id ? '600' : '400'
+                            }}
+                        >
+                            <span>{p.icon}</span>
+                            <span>{p.name}</span>
+                        </button>
+                    ))}
+                </div>
+            </div>
+
             {/* Upload Method Toggle */}
-            <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center', marginBottom: '1.5rem' }}>
-                <button
-                    onClick={() => setUploadMethod('csv')}
-                    style={{
-                        padding: '0.75rem 1.5rem',
-                        borderRadius: '10px',
-                        border: 'none',
-                        background: uploadMethod === 'csv'
-                            ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-                            : 'rgba(255, 255, 255, 0.05)',
-                        color: 'white',
-                        cursor: 'pointer',
-                        fontWeight: '600',
-                        transition: 'all 0.2s'
-                    }}
-                >
-                    CSV/Excel File
-                </button>
-                <button
-                    onClick={() => setUploadMethod('image')}
-                    style={{
-                        padding: '0.75rem 1.5rem',
-                        borderRadius: '10px',
-                        border: 'none',
-                        background: uploadMethod === 'image'
-                            ? 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
-                            : 'rgba(255, 255, 255, 0.05)',
-                        color: 'white',
-                        cursor: 'pointer',
-                        fontWeight: '600',
-                        transition: 'all 0.2s'
-                    }}
-                >
-                    Screenshot
-                </button>
+            <div style={{ marginBottom: '1.5rem' }}>
+                <p style={{ color: 'var(--text-tertiary)', fontSize: '0.85rem', marginBottom: '0.5rem', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                    2. Choose File Type
+                </p>
+                <div style={{ display: 'flex', gap: '1rem', justifyContent: 'center' }}>
+                    <button
+                        onClick={() => setUploadMethod('csv')}
+                        style={{
+                            padding: '0.6rem 1.5rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: uploadMethod === 'csv'
+                                ? 'var(--text-primary)'
+                                : 'rgba(255, 255, 255, 0.05)',
+                            color: uploadMethod === 'csv' ? 'black' : 'var(--text-secondary)',
+                            cursor: 'pointer',
+                            fontWeight: '600',
+                            transition: 'all 0.2s'
+                        }}
+                    >
+                        CSV/Excel File
+                    </button>
+                    <button
+                        onClick={() => setUploadMethod('image')}
+                        style={{
+                            padding: '0.6rem 1.5rem',
+                            borderRadius: '8px',
+                            border: 'none',
+                            background: uploadMethod === 'image'
+                                ? 'var(--text-primary)'
+                                : 'rgba(255, 255, 255, 0.05)',
+                            color: uploadMethod === 'image' ? 'black' : 'var(--text-secondary)',
+                            cursor: 'pointer',
+                            fontWeight: '600',
+                            transition: 'all 0.2s'
+                        }}
+                    >
+                        Screenshot
+                    </button>
+                </div>
             </div>
 
             {/* File Input */}
             <label style={{
                 display: 'inline-block',
-                padding: '1rem 2rem',
+                padding: '1.2rem 3rem',
                 background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)',
                 borderRadius: '12px',
                 cursor: isUploading ? 'not-allowed' : 'pointer',
@@ -442,9 +458,10 @@ export const UploadSection = ({ onDataParsed }) => {
                 fontSize: '1.1rem',
                 transition: 'all 0.3s',
                 opacity: isUploading ? 0.6 : 1,
-                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)'
+                boxShadow: '0 4px 15px rgba(102, 126, 234, 0.4)',
+                marginBottom: '1.5rem'
             }}>
-                {isUploading ? 'Processing...' : `Choose ${uploadMethod === 'csv' ? 'CSV/Excel' : 'Image'}`}
+                {isUploading ? 'Processing...' : `Upload ${activePlatform.name} ${uploadMethod === 'csv' ? 'File' : 'Image'}`}
                 <input
                     type="file"
                     accept={uploadMethod === 'csv' ? '.csv,.xls,.xlsx' : 'image/*'}
@@ -454,31 +471,21 @@ export const UploadSection = ({ onDataParsed }) => {
                 />
             </label>
 
-            {uploadMethod === 'image' && (
-                <p style={{
-                    marginTop: '1rem',
-                    fontSize: '0.9rem',
-                    color: 'rgba(255, 255, 255, 0.5)'
-                }}>
-                    Tip: You can also paste an image from clipboard (Ctrl/Cmd + V)
-                </p>
-            )}
-
-            {/* CSV/Excel Format Help */}
-            {uploadMethod === 'csv' && (
-                <div style={{
-                    marginTop: '1.5rem',
-                    padding: '1rem',
-                    background: 'rgba(255, 255, 255, 0.02)',
-                    borderRadius: '8px',
-                    fontSize: '0.85rem',
-                    color: 'rgba(255, 255, 255, 0.6)',
-                    textAlign: 'left'
-                }}>
-                    <strong style={{ color: 'rgba(255, 255, 255, 0.8)' }}>Supported formats:</strong><br />
-                    CSV (.csv) or Excel (.xls, .xlsx) with columns: date, impressions, likes, comments, shares
-                </div>
-            )}
+            <div>
+                <button
+                    onClick={handleLoadDemo}
+                    style={{
+                        background: 'transparent',
+                        border: 'none',
+                        color: 'rgba(255,255,255,0.4)',
+                        textDecoration: 'underline',
+                        cursor: 'pointer',
+                        fontSize: '0.8rem'
+                    }}
+                >
+                    Or load testing data
+                </button>
+            </div>
         </div>
     );
 };

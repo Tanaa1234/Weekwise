@@ -50,6 +50,8 @@ model Post {
   reasoning     String
   draftContent  String?  @map("draft_content")
   graphicIdea   String?  @map("graphic_idea")
+  visualStyle   String?  @map("visual_style") // e.g., "minimal", "bold", "professional"
+  platform      String   @default("LinkedIn") // "LinkedIn", "X", "Instagram"
   status        String   @default("draft") // "draft", "finalized", "published"
   isEditable    Boolean  @default(true) @map("is_editable")
   createdAt     DateTime @default(now()) @map("created_at")
@@ -77,7 +79,11 @@ model Analytics {
   engagementRate  Float    @default(0)
   ctr             Float    @default(0)
   
+  // Predictions
+  predictedPerformance Float? @map("predicted_performance") // 0-100 score
+  
   // Metadata
+  platform        String   @default("LinkedIn") // "LinkedIn", "X", "Instagram", etc.
   topic           String?  // For standalone analytics
   postedAt        DateTime
   analyzedAt      DateTime @default(now())

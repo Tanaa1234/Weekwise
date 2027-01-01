@@ -284,6 +284,12 @@ This project demonstrates deep integration with Google's ecosystem:
 
 ---
 
+## 📚 Documentation
+
+Setup, deployment, content style and demo guides are in [docs/](docs/README.md).
+
+---
+
 ## 📝 License
 
 MIT

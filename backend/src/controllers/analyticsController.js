@@ -1,8 +1,25 @@
 import * as analyticsService from '../services/analyticsService.js';
 import { analyzeLinkedInScreenshot } from '../services/visionService.js';
-import { analyzeContent as analyzeContentNLP } from '../services/nlpService.js';
+import { analyzeContent as analyzeContentNLP, analyzeVideoMetrics as analyzeVideoMetricsNLP } from '../services/nlpService.js';
 import { analyzeContent as analyzeContentQuality } from '../services/contentAnalyzer.js';
 import { callAI } from '../services/aiProvider.js';
+
+
+/**
+ * POST /api/analytics/video
+ * Analyze video metrics using Gemini
+ */
+export async function analyzeVideoMetrics(req, res, next) {
+    try {
+        const { metrics } = req.body;
+        if (!metrics) return res.status(400).json({ error: 'Metrics are required' });
+
+        const suggestions = await analyzeVideoMetricsNLP(metrics);
+        res.json({ suggestions });
+    } catch (error) {
+        next(error);
+    }
+}
 
 /**
  * POST /api/analytics/:postId
@@ -273,3 +290,37 @@ Provide concise, actionable recommendations.`;
         next(error);
     }
 }
+
+/**
+ * POST /api/analytics/compare
+ * Compare platform performance for a topic
+ */
+export async function comparePlatforms(req, res, next) {
+    try {
+        const { topic } = req.body;
+        if (!topic) return res.status(400).json({ error: 'Topic is required' });
+
+        const comparison = await analyticsService.comparePlatforms(topic);
+        res.json(comparison);
+    } catch (error) {
+        next(error);
+    }
+}
+
+/**
+ * POST /api/analytics/predict
+ * Predict performance for content
+ */
+export async function predictPerformance(req, res, next) {
+    try {
+        const { content, platform } = req.body;
+        if (!content) return res.status(400).json({ error: 'Content is required' });
+
+        const score = await analyticsService.predictPerformance(content, platform || 'LinkedIn');
+        res.json({ score, platform: platform || 'LinkedIn' });
+    } catch (error) {
+        next(error);
+    }
+}
+
+

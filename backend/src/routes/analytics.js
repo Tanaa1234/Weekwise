@@ -27,12 +27,39 @@ router.post('/analyze-uploaded', uploadedDataAnalytics.analyzeUploadedData);
 
 // AI Analysis (must come before /:postId)
 router.post('/analyze', analyticsController.analyzePerformance);
+router.post('/compare', analyticsController.comparePlatforms);
+router.post('/predict', analyticsController.predictPerformance);
+router.post('/video', analyticsController.analyzeVideoMetrics);
 
 // Analytics by date range (must come before /:postId)
 router.get('/range', analyticsController.getAnalyticsByRange);
 
 // Enhanced analytics with time-of-day, trends, heatmap (must come before /:postId)
 router.get('/enhanced', analyticsController.getEnhancedAnalytics);
+
+// Content gaps analysis (must come before /:postId)
+router.post('/content-gaps', async (req, res, next) => {
+    try {
+        const { topics } = req.body;
+        const { identifyContentGaps } = await import('../services/analyticsService.js');
+        const gaps = await identifyContentGaps(topics || []);
+        res.json(gaps);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Performance extremes analysis (must come before /:postId)
+router.post('/performance-extremes', async (req, res, next) => {
+    try {
+        const { bestPost, worstPost } = req.body;
+        const { analyzePerformanceExtremes } = await import('../services/analyticsService.js');
+        const analysis = await analyzePerformanceExtremes(bestPost, worstPost);
+        res.json(analysis);
+    } catch (error) {
+        next(error);
+    }
+});
 
 // Reports (must come before /:postId)
 router.get('/reports', analyticsController.getReports);

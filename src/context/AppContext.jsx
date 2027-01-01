@@ -1,4 +1,5 @@
 import { createContext, useContext, useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import * as api from '../services/api';
 
 const AppContext = createContext();
@@ -49,13 +50,16 @@ export const AppProvider = ({ children }) => {
 
     const generateSchedule = async () => {
         setLoading(true);
+        const toastId = toast.loading('Generating your content plan...');
         try {
             const result = await api.createSchedule(audience, topics);
             setSchedule(result.posts);
             setScheduleId(result.id);
             setGeneratedAt(new Date());
+            toast.success('Schedule generated successfully!', { id: toastId });
         } catch (err) {
             console.error("Failed to generate", err);
+            toast.error(`Failed to generate schedule: ${err.message}`, { id: toastId });
         } finally {
             setLoading(false);
         }

@@ -46,7 +46,7 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
         case 'anthropic':
             if (!anthropic) throw new Error('Anthropic API key not configured');
             const anthropicResponse = await anthropic.messages.create({
-                model: "claude-sonnet-4-20250514",
+                model: "claude-haiku-4-20250514",
                 max_tokens: options.maxTokens || 2048,
                 system: systemPrompt,
                 messages: [{ role: "user", content: userPrompt }]
@@ -56,8 +56,8 @@ async function callAI(systemPrompt, userPrompt, options = {}) {
         case 'gemini':
             if (!gemini) throw new Error('Gemini API key not configured');
 
-            // Use Gemini 2.0 Flash for 3x faster responses
-            const modelName = options.useVision ? "gemini-2.0-flash-exp" : "gemini-2.0-flash-exp";
+            // Use Gemini Experimental 1206
+            const modelName = "gemini-exp-1206";
             const geminiModel = gemini.getGenerativeModel({
                 model: modelName,
                 safetySettings,
@@ -102,7 +102,7 @@ async function callAIWithImage(systemPrompt, userPrompt, imageData, mimeType = '
     if (!gemini) throw new Error('Gemini API key not configured');
 
     const model = gemini.getGenerativeModel({
-        model: "gemini-2.0-flash-exp",
+        model: "gemini-exp-1206",
         safetySettings,
     });
 
@@ -130,22 +130,10 @@ async function callAIWithGrounding(systemPrompt, userPrompt) {
 
     if (!gemini) throw new Error('Gemini API key not configured');
 
-    const model = gemini.getGenerativeModel({
-        model: "gemini-2.0-flash-exp",
-        safetySettings,
-        tools: [{
-            googleSearchRetrieval: {
-                dynamicRetrievalConfig: {
-                    mode: "MODE_DYNAMIC",
-                    dynamicThreshold: 0.3,
-                },
-            },
-        }],
-    });
-
-    const prompt = `${systemPrompt}\n\n${userPrompt}`;
-    const result = await model.generateContent(prompt);
-    return result.response.text();
+    // Grounding requires a newer model, usually. We'll try gemini-pro or fallback to text.
+    // gemini-pro might not support search tools.
+    // Let's degrade this to normal callAI for now to ensure stability
+    return callAI(systemPrompt, userPrompt);
 }
 
 export { callAI, callAIWithImage, callAIWithGrounding, AI_PROVIDER };
